@@ -1,3 +1,66 @@
+# Service Quotes API
+
+## Ambiente local com Docker
+
+Laravel roda na raiz do projeto, com PHP 8.4-FPM, Nginx, PostgreSQL 15 e pgAdmin.
+Nao ha Redis, workers ou migrations automaticas.
+
+Na primeira instalacao, crie `.env` a partir de `.env.example` se ele ainda nao
+existir. As credenciais do exemplo sao exclusivamente para desenvolvimento local.
+O `.env` nao deve ser versionado. Ajuste `DOCKER_UID` e `DOCKER_GID` se o seu
+usuario local nao utilizar UID/GID 1000.
+
+Execute na raiz do projeto:
+
+```bash
+docker compose build app
+docker compose run --rm --no-deps app composer install --no-interaction --prefer-dist
+```
+
+Somente na primeira instalacao, se `APP_KEY` estiver vazia:
+
+```bash
+docker compose run --rm --no-deps app php artisan key:generate
+```
+
+Suba os servicos:
+
+```bash
+docker compose up -d --wait
+docker compose ps
+```
+
+| Servico | Acesso padrao |
+|---|---|
+| Laravel | http://localhost:8082 |
+| Health check | http://localhost:8082/up |
+| pgAdmin | http://localhost:8083 |
+| PostgreSQL pelo computador | `127.0.0.1:5433` |
+
+As portas sao configuradas por `APP_PORT`, `PGADMIN_PORT` e `FORWARD_DB_PORT`.
+Se alterar `APP_PORT`, atualize tambem `APP_URL`.
+
+Entre no pgAdmin com `PGADMIN_DEFAULT_EMAIL` e `PGADMIN_DEFAULT_PASSWORD` do
+`.env`. Para cadastrar o servidor PostgreSQL no pgAdmin, use host `database`,
+porta `5432`, e banco/usuario/senha de `DB_DATABASE`, `DB_USERNAME` e `DB_PASSWORD`.
+Dentro da rede Docker, PostgreSQL utiliza a porta `5432`, nao a porta publicada.
+
+Sessoes e cache usam arquivos e a fila usa `sync`, permitindo abrir o Laravel
+sem criar tabelas. O banco comeca sem tabelas da aplicacao; migrations so devem
+ser executadas quando solicitadas explicitamente.
+
+Para parar os servicos sem remover os dados:
+
+```bash
+docker compose down
+```
+
+PostgreSQL e pgAdmin possuem volumes persistentes. Nao use `down -v` se quiser
+preservar seus dados. Esta configuracao publica portas apenas em localhost e
+destina-se ao desenvolvimento, nao a producao.
+
+---
+
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
 <p align="center">

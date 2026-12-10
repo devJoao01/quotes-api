@@ -1,0 +1,17 @@
+.git
+.agents
+.aws
+.codex
+.env
+.env.*
+vendor
+node_modules
+storage
+bootstrap/cache
+public/build
+public/hot
+public/storage
+test-results
+playwright-report
+auth.json
+*.log
