@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Modules\Finance\Models;
+
+use App\Modules\Quotes\Models\Quote;
+use Database\Factories\ReceiptFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+#[Fillable([
+    'quote_id',
+    'amount_cents',
+    'payment_method',
+    'received_at',
+    'notes',
+    'voided_at',
+    'void_reason',
+])]
+#[UseFactory(ReceiptFactory::class)]
+class Receipt extends Model
+{
+    /** @use HasFactory<ReceiptFactory> */
+    use HasFactory;
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'quote_id' => 'integer',
+            'amount_cents' => 'integer',
+            'received_at' => 'datetime',
+            'voided_at' => 'datetime',
+        ];
+    }
+
+    /** @return BelongsTo<Quote, $this> */
+    public function quote(): BelongsTo
+    {
+        return $this->belongsTo(Quote::class);
+    }
+}
