@@ -14,6 +14,8 @@ interface ClientRepositoryContract
      */
     public function paginate(?string $search, int $perPage, int $page): LengthAwarePaginator;
 
+    public function findById(int $id): ?Client;
+
     /**
      * @param  array{name: string, document?: string|null, email?: string|null, phone?: string|null, address?: string|null}  $data
      */

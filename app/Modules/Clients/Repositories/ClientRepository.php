@@ -31,6 +31,11 @@ class ClientRepository implements ClientRepositoryContract
         return $query->orderBy('name')->orderBy('id')->paginate(perPage: $perPage, page: $page);
     }
 
+    public function findById(int $id): ?Client
+    {
+        return Client::query()->find($id);
+    }
+
     /**
      * @param  array{name: string, document?: string|null, email?: string|null, phone?: string|null, address?: string|null}  $data
      */

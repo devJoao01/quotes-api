@@ -25,6 +25,20 @@ class ClientController extends Controller
             ->response();
     }
 
+    public function show(string $id): JsonResponse
+    {
+        $clientId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $client = $clientId === false ? null : $this->clientService->show($clientId);
+
+        if ($client === null) {
+            return response()->json(['message' => __('clients.not_found')], 404);
+        }
+
+        return ClientResource::make($client)
+            ->additional(['message' => __('clients.retrieved')])
+            ->response();
+    }
+
     public function store(StoreClientRequest $request): JsonResponse
     {
         $client = $this->clientService->create($request->validated());

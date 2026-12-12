@@ -12,3 +12,8 @@ Route::get('clients', [ClientController::class, 'index'])
 Route::post('clients', [ClientController::class, 'store'])
     ->middleware('auth:sanctum')
     ->name('clients.store');
+
+Route::get('clients/{id}', [ClientController::class, 'show'])
+    ->middleware('auth:sanctum')
+    ->whereNumber('id')
+    ->name('clients.show');
