@@ -17,3 +17,8 @@ Route::get('clients/{id}', [ClientController::class, 'show'])
     ->middleware('auth:sanctum')
     ->whereNumber('id')
     ->name('clients.show');
+
+Route::patch('clients/{id}', [ClientController::class, 'update'])
+    ->middleware('auth:sanctum')
+    ->whereNumber('id')
+    ->name('clients.update');

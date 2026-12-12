@@ -5,4 +5,5 @@ return [
     'retrieved' => 'Cliente consultado com sucesso.',
     'not_found' => 'Cliente não encontrado.',
     'created' => 'Cliente cadastrado com sucesso.',
+    'updated' => 'Cliente atualizado com sucesso.',
 ];

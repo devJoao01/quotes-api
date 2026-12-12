@@ -37,6 +37,16 @@ class ClientRepository implements ClientRepositoryContract
     }
 
     /**
+     * @param  array{name?: string, document?: string|null, email?: string|null, phone?: string|null, address?: string|null}  $data
+     */
+    public function update(Client $client, array $data): Client
+    {
+        $client->update($data);
+
+        return $client->refresh();
+    }
+
+    /**
      * @param  array{name: string, document?: string|null, email?: string|null, phone?: string|null, address?: string|null}  $data
      */
     public function create(array $data): Client

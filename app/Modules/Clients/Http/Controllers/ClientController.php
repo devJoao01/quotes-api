@@ -7,6 +7,7 @@ namespace App\Modules\Clients\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Clients\Http\Requests\IndexClientRequest;
 use App\Modules\Clients\Http\Requests\StoreClientRequest;
+use App\Modules\Clients\Http\Requests\UpdateClientRequest;
 use App\Modules\Clients\Http\Resources\ClientResource;
 use App\Modules\Clients\Services\ClientService;
 use Illuminate\Http\JsonResponse;
@@ -36,6 +37,20 @@ class ClientController extends Controller
 
         return ClientResource::make($client)
             ->additional(['message' => __('clients.retrieved')])
+            ->response();
+    }
+
+    public function update(UpdateClientRequest $request, string $id): JsonResponse
+    {
+        $clientId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $client = $clientId === false ? null : $this->clientService->update($clientId, $request->validated());
+
+        if ($client === null) {
+            return response()->json(['message' => __('clients.not_found')], 404);
+        }
+
+        return ClientResource::make($client)
+            ->additional(['message' => __('clients.updated')])
             ->response();
     }
 

@@ -7,6 +7,9 @@ namespace App\Modules\Clients\Services;
 use App\Modules\Clients\Models\Client;
 use App\Modules\Clients\Repositories\Contracts\ClientRepositoryContract;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ClientService
 {
@@ -28,6 +31,28 @@ class ClientService
     public function show(int $id): ?Client
     {
         return $this->clientRepository->findById($id);
+    }
+
+    /**
+     * @param  array{name?: string, document?: string|null, email?: string|null, phone?: string|null, address?: string|null}  $data
+     */
+    public function update(int $id, array $data): ?Client
+    {
+        try {
+            return DB::transaction(function () use ($id, $data): ?Client {
+                $client = $this->clientRepository->findById($id);
+
+                if ($client === null) {
+                    return null;
+                }
+
+                return $this->clientRepository->update($client, $data);
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages([
+                'document' => __('validation.unique', ['attribute' => 'CPF/CNPJ']),
+            ]);
+        }
     }
 
     /**

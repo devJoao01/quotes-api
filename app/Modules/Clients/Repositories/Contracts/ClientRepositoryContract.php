@@ -17,6 +17,11 @@ interface ClientRepositoryContract
     public function findById(int $id): ?Client;
 
     /**
+     * @param  array{name?: string, document?: string|null, email?: string|null, phone?: string|null, address?: string|null}  $data
+     */
+    public function update(Client $client, array $data): Client;
+
+    /**
      * @param  array{name: string, document?: string|null, email?: string|null, phone?: string|null, address?: string|null}  $data
      */
     public function create(array $data): Client;
