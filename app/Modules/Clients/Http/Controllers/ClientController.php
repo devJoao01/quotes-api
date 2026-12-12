@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Clients\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Clients\Http\Requests\ClientIdentifierRequest;
 use App\Modules\Clients\Http\Requests\IndexClientRequest;
 use App\Modules\Clients\Http\Requests\StoreClientRequest;
 use App\Modules\Clients\Http\Requests\UpdateClientRequest;
@@ -26,41 +27,27 @@ class ClientController extends Controller
             ->response();
     }
 
-    public function show(string $id): JsonResponse
+    public function show(ClientIdentifierRequest $request): JsonResponse
     {
-        $clientId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        $client = $clientId === false ? null : $this->clientService->show($clientId);
-
-        if ($client === null) {
-            return response()->json(['message' => __('clients.not_found')], 404);
-        }
+        $client = $this->clientService->show($request->clientId());
 
         return ClientResource::make($client)
             ->additional(['message' => __('clients.retrieved')])
             ->response();
     }
 
-    public function update(UpdateClientRequest $request, string $id): JsonResponse
+    public function update(UpdateClientRequest $request): JsonResponse
     {
-        $clientId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        $client = $clientId === false ? null : $this->clientService->update($clientId, $request->validated());
-
-        if ($client === null) {
-            return response()->json(['message' => __('clients.not_found')], 404);
-        }
+        $client = $this->clientService->update($request->clientId(), $request->validated());
 
         return ClientResource::make($client)
             ->additional(['message' => __('clients.updated')])
             ->response();
     }
 
-    public function destroy(string $id): JsonResponse
+    public function destroy(ClientIdentifierRequest $request): JsonResponse
     {
-        $clientId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-
-        if ($clientId === false || ! $this->clientService->destroy($clientId)) {
-            return response()->json(['message' => __('clients.not_found')], 404);
-        }
+        $this->clientService->destroy($request->clientId());
 
         return response()->json(['message' => __('clients.deleted')]);
     }

@@ -14,9 +14,9 @@ interface ClientRepositoryContract
      */
     public function paginate(?string $search, int $perPage, int $page): LengthAwarePaginator;
 
-    public function findById(int $id): ?Client;
+    public function findByIdOrFail(int $id): Client;
 
-    public function findByIdForUpdate(int $id): ?Client;
+    public function findByIdForUpdateOrFail(int $id): Client;
 
     public function hasQuotes(Client $client): bool;
 

@@ -19,10 +19,6 @@ class AuthController extends Controller
     {
         $result = $this->authService->login($request->validated());
 
-        if ($result === null) {
-            return response()->json(['message' => __('auth.failed')], 401);
-        }
-
         return UserResource::make($result['user'])
             ->additional(['token' => $result['token']])
             ->response();

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Auth\Services;
 
 use App\Models\User;
+use App\Modules\Auth\Exceptions\InvalidCredentialsException;
 use App\Modules\Auth\Repositories\Contracts\UserRepositoryContract;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -15,15 +16,15 @@ class AuthService
 
     /**
      * @param  array{email: string, password: string}  $credentials
-     * @return array{user: User, token: string}|null
+     * @return array{user: User, token: string}
      */
-    public function login(array $credentials): ?array
+    public function login(array $credentials): array
     {
-        return DB::transaction(function () use ($credentials): ?array {
+        return DB::transaction(function () use ($credentials): array {
             $user = $this->userRepository->findByEmail($credentials['email']);
 
             if ($user === null || ! Hash::check($credentials['password'], $user->password)) {
-                return null;
+                throw new InvalidCredentialsException;
             }
 
             $user->tokens()->delete();

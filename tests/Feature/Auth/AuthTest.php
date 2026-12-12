@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature\Auth;
 
 use App\Models\User;
+use App\Modules\Auth\Exceptions\InvalidCredentialsException;
+use App\Modules\Auth\Services\AuthService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -89,6 +91,40 @@ class AuthTest extends TestCase
         $this->requestWithToken('GET', '/api/v1/auth/me', $otherToken->plainTextToken)
             ->assertOk()
             ->assertJsonPath('data.id', $otherUser->id);
+    }
+
+    public function test_login_service_throws_for_a_wrong_password_and_preserves_existing_tokens(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('existing');
+
+        $this->expectException(InvalidCredentialsException::class);
+
+        try {
+            $this->app->make(AuthService::class)->login([
+                'email' => $user->email,
+                'password' => 'wrong-password',
+            ]);
+        } finally {
+            $this->assertSame(1, $user->tokens()->count());
+            $this->assertDatabaseHas('personal_access_tokens', [
+                'id' => $token->accessToken->id,
+                'token' => $token->accessToken->token,
+            ]);
+        }
+    }
+
+    public function test_login_service_throws_for_an_unknown_email(): void
+    {
+        $email = fake()->unique()->safeEmail();
+        $this->assertDatabaseMissing('users', ['email' => $email]);
+
+        $this->expectException(InvalidCredentialsException::class);
+
+        $this->app->make(AuthService::class)->login([
+            'email' => $email,
+            'password' => 'password',
+        ]);
     }
 
     public function test_invalid_login_preserves_the_existing_token(): void

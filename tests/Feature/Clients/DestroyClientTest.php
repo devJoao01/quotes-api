@@ -136,6 +136,20 @@ class DestroyClientTest extends TestCase
         $this->assertSame($clientCount, Client::query()->count());
     }
 
+    public function test_a_zero_padded_existing_id_cannot_delete_the_client(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $client = Client::factory()->create()->refresh();
+        $attributes = $client->getAttributes();
+
+        $this->deleteJson('/api/v1/clients/0'.$client->id)
+            ->assertNotFound()
+            ->assertHeader('Content-Type', 'application/json')
+            ->assertExactJson(['message' => 'Cliente não encontrado.']);
+
+        $this->assertSame($attributes, $client->fresh()->getAttributes());
+    }
+
     #[DataProvider('invalidIdentifiers')]
     public function test_invalid_or_out_of_range_identifiers_return_404_without_deleting_clients(string $id): void
     {
@@ -258,7 +272,7 @@ class DestroyClientTest extends TestCase
         $client = Client::factory()->create()->refresh();
         $attributes = $client->getAttributes();
         $repository = Mockery::mock(ClientRepositoryContract::class);
-        $repository->shouldReceive('findByIdForUpdate')->once()->with($client->id)->andReturn($client);
+        $repository->shouldReceive('findByIdForUpdateOrFail')->once()->with($client->id)->andReturn($client);
         $repository->shouldReceive('hasQuotes')->once()->with($client)->andReturnFalse();
         $repository->shouldReceive('delete')->once()->with($client)->andReturnUsing(function (Client $client): void {
             $client->delete();

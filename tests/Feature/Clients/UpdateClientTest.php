@@ -7,6 +7,7 @@ namespace Tests\Feature\Clients;
 use App\Models\User;
 use App\Modules\Clients\Models\Client;
 use App\Modules\Quotes\Models\Quote;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -126,7 +127,7 @@ class UpdateClientTest extends TestCase
         );
     }
 
-    public function test_a_duplicate_document_returns_422_and_rolls_back_the_entire_update(): void
+    public function test_a_duplicate_document_throws_a_unique_constraint_violation_and_rolls_back_the_entire_update(): void
     {
         Sanctum::actingAs(User::factory()->create());
         $client = Client::factory()->create()->refresh();
@@ -135,13 +136,15 @@ class UpdateClientTest extends TestCase
         $otherAttributes = $otherClient->getAttributes();
         $clientCount = Client::query()->count();
 
-        $this->patchJson('/api/v1/clients/'.$client->id, [
-            'name' => 'Não deve persistir',
-            'document' => $otherClient->document,
-        ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['document'])
-            ->assertJsonPath('errors.document.0', 'O campo CPF/CNPJ já está sendo utilizado.');
+        $this->withoutExceptionHandling();
+
+        $this->assertThrows(
+            fn () => $this->patchJson('/api/v1/clients/'.$client->id, [
+                'name' => 'Não deve persistir',
+                'document' => $otherClient->document,
+            ]),
+            UniqueConstraintViolationException::class,
+        );
 
         $this->assertSame($attributes, $client->fresh()->getAttributes());
         $this->assertSame($otherAttributes, $otherClient->fresh()->getAttributes());
@@ -260,6 +263,20 @@ class UpdateClientTest extends TestCase
             ->assertExactJson(['message' => 'Cliente não encontrado.']);
 
         $this->assertSame($clientCount, Client::query()->count());
+    }
+
+    public function test_a_zero_padded_existing_id_cannot_update_the_client(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $client = Client::factory()->create()->refresh();
+        $attributes = $client->getAttributes();
+
+        $this->patchJson('/api/v1/clients/0'.$client->id, ['name' => 'Não atualizar'])
+            ->assertNotFound()
+            ->assertHeader('Content-Type', 'application/json')
+            ->assertExactJson(['message' => 'Cliente não encontrado.']);
+
+        $this->assertSame($attributes, $client->fresh()->getAttributes());
     }
 
     #[DataProvider('invalidIdentifiers')]

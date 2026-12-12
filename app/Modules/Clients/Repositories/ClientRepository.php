@@ -31,14 +31,14 @@ class ClientRepository implements ClientRepositoryContract
         return $query->orderBy('name')->orderBy('id')->paginate(perPage: $perPage, page: $page);
     }
 
-    public function findById(int $id): ?Client
+    public function findByIdOrFail(int $id): Client
     {
-        return Client::query()->find($id);
+        return Client::query()->findOrFail($id);
     }
 
-    public function findByIdForUpdate(int $id): ?Client
+    public function findByIdForUpdateOrFail(int $id): Client
     {
-        return Client::query()->lockForUpdate()->find($id);
+        return Client::query()->lockForUpdate()->findOrFail($id);
     }
 
     public function hasQuotes(Client $client): bool

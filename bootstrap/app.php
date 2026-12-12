@@ -1,9 +1,14 @@
 <?php
 
+use App\Modules\Auth\Exceptions\InvalidCredentialsException;
+use App\Modules\Clients\Models\Client;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -19,6 +24,28 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontReport([InvalidCredentialsException::class]);
+
+        $exceptions->render(function (InvalidCredentialsException $exception, Request $request): ?JsonResponse {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            return response()->json(['message' => __('auth.failed')], 401);
+        });
+
+        $exceptions->render(function (NotFoundHttpException $exception, Request $request): ?JsonResponse {
+            $previous = $exception->getPrevious();
+
+            if ($request->is('api/*')
+                && $previous instanceof ModelNotFoundException
+                && $previous->getModel() === Client::class) {
+                return response()->json(['message' => __('clients.not_found')], 404);
+            }
+
+            return null;
+        });
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request): bool => $request->is('api/*') || $request->expectsJson(),
         );
