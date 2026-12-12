@@ -22,3 +22,8 @@ Route::patch('clients/{id}', [ClientController::class, 'update'])
     ->middleware('auth:sanctum')
     ->whereNumber('id')
     ->name('clients.update');
+
+Route::delete('clients/{id}', [ClientController::class, 'destroy'])
+    ->middleware('auth:sanctum')
+    ->whereNumber('id')
+    ->name('clients.destroy');

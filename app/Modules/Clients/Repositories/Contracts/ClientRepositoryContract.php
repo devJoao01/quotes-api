@@ -16,6 +16,12 @@ interface ClientRepositoryContract
 
     public function findById(int $id): ?Client;
 
+    public function findByIdForUpdate(int $id): ?Client;
+
+    public function hasQuotes(Client $client): bool;
+
+    public function delete(Client $client): void;
+
     /**
      * @param  array{name?: string, document?: string|null, email?: string|null, phone?: string|null, address?: string|null}  $data
      */

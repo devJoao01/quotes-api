@@ -55,6 +55,27 @@ class ClientService
         }
     }
 
+    public function destroy(int $id): bool
+    {
+        return DB::transaction(function () use ($id): bool {
+            $client = $this->clientRepository->findByIdForUpdate($id);
+
+            if ($client === null) {
+                return false;
+            }
+
+            if ($this->clientRepository->hasQuotes($client)) {
+                throw ValidationException::withMessages([
+                    'client' => __('clients.has_quotes'),
+                ]);
+            }
+
+            $this->clientRepository->delete($client);
+
+            return true;
+        });
+    }
+
     /**
      * @param  array{name: string, document?: string|null, email?: string|null, phone?: string|null, address?: string|null}  $data
      */

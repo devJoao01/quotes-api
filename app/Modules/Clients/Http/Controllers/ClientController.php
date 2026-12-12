@@ -54,6 +54,17 @@ class ClientController extends Controller
             ->response();
     }
 
+    public function destroy(string $id): JsonResponse
+    {
+        $clientId = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
+        if ($clientId === false || ! $this->clientService->destroy($clientId)) {
+            return response()->json(['message' => __('clients.not_found')], 404);
+        }
+
+        return response()->json(['message' => __('clients.deleted')]);
+    }
+
     public function store(StoreClientRequest $request): JsonResponse
     {
         $client = $this->clientService->create($request->validated());

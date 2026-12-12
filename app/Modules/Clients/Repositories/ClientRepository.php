@@ -36,6 +36,21 @@ class ClientRepository implements ClientRepositoryContract
         return Client::query()->find($id);
     }
 
+    public function findByIdForUpdate(int $id): ?Client
+    {
+        return Client::query()->lockForUpdate()->find($id);
+    }
+
+    public function hasQuotes(Client $client): bool
+    {
+        return $client->quotes()->exists();
+    }
+
+    public function delete(Client $client): void
+    {
+        $client->delete();
+    }
+
     /**
      * @param  array{name?: string, document?: string|null, email?: string|null, phone?: string|null, address?: string|null}  $data
      */
