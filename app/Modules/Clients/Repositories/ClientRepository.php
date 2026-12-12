@@ -6,9 +6,31 @@ namespace App\Modules\Clients\Repositories;
 
 use App\Modules\Clients\Models\Client;
 use App\Modules\Clients\Repositories\Contracts\ClientRepositoryContract;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 
 class ClientRepository implements ClientRepositoryContract
 {
+    /**
+     * @return LengthAwarePaginator<int, Client>
+     */
+    public function paginate(?string $search, int $perPage, int $page): LengthAwarePaginator
+    {
+        $query = Client::query();
+
+        if ($search !== null && $search !== '') {
+            $pattern = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
+
+            $query->where(function (Builder $query) use ($pattern): void {
+                $query->whereLike('name', $pattern)
+                    ->orWhereLike('email', $pattern)
+                    ->orWhereLike('document', $pattern);
+            });
+        }
+
+        return $query->orderBy('name')->orderBy('id')->paginate(perPage: $perPage, page: $page);
+    }
+
     /**
      * @param  array{name: string, document?: string|null, email?: string|null, phone?: string|null, address?: string|null}  $data
      */
