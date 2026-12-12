@@ -4,9 +4,13 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "test:api": "playwright test --config=playwright.config.js",
+        "test:api:ui": "playwright test --config=playwright.config.js --ui --ui-host=127.0.0.1",
+        "test:api:report": "playwright show-report playwright-report --host=127.0.0.1"
     },
     "devDependencies": {
+        "@playwright/test": "^1.66.0",
         "@tailwindcss/vite": "^4.0.0",
         "concurrently": "^10.0.3",
         "laravel-vite-plugin": "^3.1",
