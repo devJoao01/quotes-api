@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Modules\Auth\Repositories\Contracts\UserRepositoryContract;
 use App\Modules\Auth\Repositories\UserRepository;
+use App\Modules\Clients\Repositories\ClientRepository;
+use App\Modules\Clients\Repositories\Contracts\ClientRepositoryContract;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,6 +20,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(UserRepositoryContract::class, UserRepository::class);
+        $this->app->bind(ClientRepositoryContract::class, ClientRepository::class);
     }
 
     /**
