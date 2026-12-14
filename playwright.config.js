@@ -17,6 +17,6 @@ export default defineConfig({
         extraHTTPHeaders: {
             Accept: 'application/json',
         },
-        trace: 'retain-on-failure',
+        trace: 'off',
     },
 });
