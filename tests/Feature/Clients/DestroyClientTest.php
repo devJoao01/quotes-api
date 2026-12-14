@@ -136,18 +136,16 @@ class DestroyClientTest extends TestCase
         $this->assertSame($clientCount, Client::query()->count());
     }
 
-    public function test_a_zero_padded_existing_id_cannot_delete_the_client(): void
+    public function test_a_zero_padded_existing_id_resolves_and_deletes_the_client(): void
     {
         Sanctum::actingAs(User::factory()->create());
         $client = Client::factory()->create()->refresh();
-        $attributes = $client->getAttributes();
-
         $this->deleteJson('/api/v1/clients/0'.$client->id)
-            ->assertNotFound()
+            ->assertOk()
             ->assertHeader('Content-Type', 'application/json')
-            ->assertExactJson(['message' => 'Cliente não encontrado.']);
+            ->assertExactJson(['message' => 'Cliente excluído com sucesso.']);
 
-        $this->assertSame($attributes, $client->fresh()->getAttributes());
+        $this->assertDatabaseMissing('clients', ['id' => $client->id]);
     }
 
     #[DataProvider('invalidIdentifiers')]

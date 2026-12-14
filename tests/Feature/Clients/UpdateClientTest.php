@@ -7,10 +7,11 @@ namespace Tests\Feature\Clients;
 use App\Models\User;
 use App\Modules\Clients\Models\Client;
 use App\Modules\Quotes\Models\Quote;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -87,7 +88,7 @@ class UpdateClientTest extends TestCase
     {
         return [
             'name' => ['name', 'Novo nome'],
-            'document' => ['document', '123.456.789-00'],
+            'document' => ['document', (string) Str::uuid()],
             'email' => ['email', 'novo@example.test'],
             'phone' => ['phone', '+55 (41) 99999-1234'],
             'address' => ['address', 'Novo endereço'],
@@ -127,28 +128,49 @@ class UpdateClientTest extends TestCase
         );
     }
 
-    public function test_a_duplicate_document_throws_a_unique_constraint_violation_and_rolls_back_the_entire_update(): void
+    public function test_a_duplicate_document_returns_422_without_changing_clients(): void
     {
         Sanctum::actingAs(User::factory()->create());
+        $this->withoutExceptionHandling([ValidationException::class]);
         $client = Client::factory()->create()->refresh();
         $otherClient = Client::factory()->create()->refresh();
         $attributes = $client->getAttributes();
         $otherAttributes = $otherClient->getAttributes();
         $clientCount = Client::query()->count();
 
-        $this->withoutExceptionHandling();
-
-        $this->assertThrows(
-            fn () => $this->patchJson('/api/v1/clients/'.$client->id, [
-                'name' => 'Não deve persistir',
-                'document' => $otherClient->document,
-            ]),
-            UniqueConstraintViolationException::class,
-        );
+        $this->patchJson('/api/v1/clients/'.$client->id, [
+            'name' => 'Não deve persistir',
+            'document' => $otherClient->document,
+        ])
+            ->assertUnprocessable()
+            ->assertHeader('Content-Type', 'application/json')
+            ->assertExactJson([
+                'message' => 'O campo CPF/CNPJ já está sendo utilizado.',
+                'errors' => ['document' => ['O campo CPF/CNPJ já está sendo utilizado.']],
+            ]);
 
         $this->assertSame($attributes, $client->fresh()->getAttributes());
         $this->assertSame($otherAttributes, $otherClient->fresh()->getAttributes());
         $this->assertSame($clientCount, Client::query()->count());
+    }
+
+    public function test_a_body_id_cannot_bypass_document_uniqueness_for_the_route_client(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $client = Client::factory()->create()->refresh();
+        $otherClient = Client::factory()->create()->refresh();
+        $attributes = $client->getAttributes();
+        $otherAttributes = $otherClient->getAttributes();
+
+        $this->patchJson('/api/v1/clients/'.$client->id, [
+            'id' => $otherClient->id,
+            'document' => $otherClient->document,
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['document']);
+
+        $this->assertSame($attributes, $client->fresh()->getAttributes());
+        $this->assertSame($otherAttributes, $otherClient->fresh()->getAttributes());
     }
 
     public function test_more_than_one_client_can_have_a_null_document(): void
@@ -265,18 +287,17 @@ class UpdateClientTest extends TestCase
         $this->assertSame($clientCount, Client::query()->count());
     }
 
-    public function test_a_zero_padded_existing_id_cannot_update_the_client(): void
+    public function test_a_zero_padded_existing_id_resolves_the_client_with_native_binding(): void
     {
         Sanctum::actingAs(User::factory()->create());
         $client = Client::factory()->create()->refresh();
-        $attributes = $client->getAttributes();
+        $expected = array_replace($client->only(['name', 'document', 'email', 'phone', 'address']), ['name' => 'Nome atualizado']);
 
-        $this->patchJson('/api/v1/clients/0'.$client->id, ['name' => 'Não atualizar'])
-            ->assertNotFound()
-            ->assertHeader('Content-Type', 'application/json')
-            ->assertExactJson(['message' => 'Cliente não encontrado.']);
-
-        $this->assertSame($attributes, $client->fresh()->getAttributes());
+        $this->assertUpdatedClient(
+            $this->patchJson('/api/v1/clients/0'.$client->id, ['name' => $expected['name'], 'document' => $client->document]),
+            $client,
+            $expected,
+        );
     }
 
     #[DataProvider('invalidIdentifiers')]

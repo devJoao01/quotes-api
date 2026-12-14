@@ -66,18 +66,22 @@ class ClientHttpContractTest extends TestCase
         return ['show' => ['GET'], 'update' => ['PATCH'], 'destroy' => ['DELETE']];
     }
 
-    public function test_patch_field_validation_still_precedes_identifier_resolution(): void
+    public function test_patch_binding_resolves_the_client_before_field_validation(): void
     {
         Sanctum::actingAs(User::factory()->create());
         $client = Client::factory()->create()->refresh();
         $attributes = $client->getAttributes();
         $missingId = ((int) Client::query()->max('id')) + 1;
 
-        foreach (['0', '0'.$client->id, '9223372036854775808', (string) $missingId] as $id) {
+        foreach (['0', '9223372036854775808', (string) $missingId] as $id) {
             $this->patchJson('/api/v1/clients/'.$id, ['email' => 'invalid-email'])
-                ->assertUnprocessable()
-                ->assertJsonValidationErrors(['email']);
+                ->assertNotFound()
+                ->assertExactJson(['message' => 'Cliente não encontrado.']);
         }
+
+        $this->patchJson('/api/v1/clients/'.$client->id, ['email' => 'invalid-email'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['email']);
 
         $this->assertSame($attributes, $client->fresh()->getAttributes());
     }
@@ -178,6 +182,34 @@ class ClientHttpContractTest extends TestCase
         $response = $this->getJson('/__contract/web-missing-client')->assertNotFound();
 
         $this->assertNotSame('Cliente não encontrado.', $response->json('message'));
+    }
+
+    public function test_other_unique_constraints_are_not_reported_as_duplicate_client_documents(): void
+    {
+        config(['app.debug' => false]);
+        $user = User::factory()->create();
+
+        Route::post('api/v1/__contract/duplicate-user', function () use ($user): void {
+            DB::transaction(fn () => User::factory()->create(['email' => $user->email]));
+        });
+
+        $this->postJson('/api/v1/__contract/duplicate-user')
+            ->assertStatus(500)
+            ->assertJsonMissingPath('errors.document');
+    }
+
+    public function test_duplicate_client_document_rendering_does_not_change_web_responses(): void
+    {
+        config(['app.debug' => false]);
+        $client = Client::factory()->create();
+
+        Route::post('__contract/web-duplicate-client', function () use ($client): void {
+            DB::transaction(fn () => Client::factory()->create(['document' => $client->document]));
+        });
+
+        $this->postJson('/__contract/web-duplicate-client')
+            ->assertStatus(500)
+            ->assertJsonMissingPath('errors.document');
     }
 
     public function test_unexpected_errors_are_not_converted_into_client_not_found_responses(): void

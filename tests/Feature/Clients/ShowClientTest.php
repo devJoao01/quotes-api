@@ -89,16 +89,13 @@ class ShowClientTest extends TestCase
         $this->assertSame($clientCount, Client::query()->count());
     }
 
-    public function test_a_zero_padded_existing_id_returns_the_same_not_found_response(): void
+    public function test_a_zero_padded_existing_id_resolves_the_same_client(): void
     {
         Sanctum::actingAs(User::factory()->create());
         $client = Client::factory()->create()->refresh();
         $attributes = $client->getAttributes();
 
-        $this->getJson('/api/v1/clients/0'.$client->id)
-            ->assertNotFound()
-            ->assertHeader('Content-Type', 'application/json')
-            ->assertExactJson(['message' => 'Cliente não encontrado.']);
+        $this->assertClientResponse($this->getJson('/api/v1/clients/0'.$client->id), $client);
 
         $this->assertSame($attributes, $client->fresh()->getAttributes());
     }

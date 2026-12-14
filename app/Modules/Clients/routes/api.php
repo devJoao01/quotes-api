@@ -13,17 +13,17 @@ Route::post('clients', [ClientController::class, 'store'])
     ->middleware('auth:sanctum')
     ->name('clients.store');
 
-Route::get('clients/{id}', [ClientController::class, 'show'])
+Route::get('clients/{client}', [ClientController::class, 'show'])
     ->middleware('auth:sanctum')
-    ->whereNumber('id')
+    ->whereNumber('client')
     ->name('clients.show');
 
-Route::patch('clients/{id}', [ClientController::class, 'update'])
+Route::patch('clients/{client}', [ClientController::class, 'update'])
     ->middleware('auth:sanctum')
-    ->whereNumber('id')
+    ->whereNumber('client')
     ->name('clients.update');
 
-Route::delete('clients/{id}', [ClientController::class, 'destroy'])
+Route::delete('clients/{client}', [ClientController::class, 'destroy'])
     ->middleware('auth:sanctum')
-    ->whereNumber('id')
+    ->whereNumber('client')
     ->name('clients.destroy');

@@ -9,6 +9,7 @@ use App\Modules\Clients\Models\Client;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -51,6 +52,30 @@ class StoreClientTest extends TestCase
         $this->assertCreatedClient($response, $payload);
         $this->assertSame($clientCount + 1, Client::query()->count());
         $this->assertDatabaseHas('personal_access_tokens', ['id' => $token->accessToken->id]);
+    }
+
+    public function test_a_duplicate_document_returns_a_localized_422_without_creating_a_client(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        config(['app.debug' => true]);
+        $this->withoutExceptionHandling([ValidationException::class]);
+        $client = Client::factory()->create()->refresh();
+        $attributes = $client->getAttributes();
+        $clientCount = Client::query()->count();
+
+        $this->post('/api/v1/clients', [
+            'name' => 'Não deve persistir',
+            'document' => $client->document,
+        ], ['Accept' => 'text/html'])
+            ->assertUnprocessable()
+            ->assertHeader('Content-Type', 'application/json')
+            ->assertExactJson([
+                'message' => 'O campo CPF/CNPJ já está sendo utilizado.',
+                'errors' => ['document' => ['O campo CPF/CNPJ já está sendo utilizado.']],
+            ]);
+
+        $this->assertSame($clientCount, Client::query()->count());
+        $this->assertSame($attributes, $client->fresh()->getAttributes());
     }
 
     public function test_only_name_is_required_and_missing_optional_fields_return_null(): void

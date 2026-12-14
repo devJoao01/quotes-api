@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Modules\Clients\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Clients\Http\Requests\ClientIdentifierRequest;
 use App\Modules\Clients\Http\Requests\IndexClientRequest;
 use App\Modules\Clients\Http\Requests\StoreClientRequest;
 use App\Modules\Clients\Http\Requests\UpdateClientRequest;
 use App\Modules\Clients\Http\Resources\ClientResource;
+use App\Modules\Clients\Models\Client;
 use App\Modules\Clients\Services\ClientService;
 use Illuminate\Http\JsonResponse;
 
@@ -27,27 +27,27 @@ class ClientController extends Controller
             ->response();
     }
 
-    public function show(ClientIdentifierRequest $request): JsonResponse
+    public function show(Client $client): JsonResponse
     {
-        $client = $this->clientService->show($request->clientId());
+        $client = $this->clientService->show($client->getKey());
 
         return ClientResource::make($client)
             ->additional(['message' => __('clients.retrieved')])
             ->response();
     }
 
-    public function update(UpdateClientRequest $request): JsonResponse
+    public function update(UpdateClientRequest $request, Client $client): JsonResponse
     {
-        $client = $this->clientService->update($request->clientId(), $request->validated());
+        $client = $this->clientService->update($client->getKey(), $request->validated());
 
         return ClientResource::make($client)
             ->additional(['message' => __('clients.updated')])
             ->response();
     }
 
-    public function destroy(ClientIdentifierRequest $request): JsonResponse
+    public function destroy(Client $client): JsonResponse
     {
-        $this->clientService->destroy($request->clientId());
+        $this->clientService->destroy($client->getKey());
 
         return response()->json(['message' => __('clients.deleted')]);
     }
