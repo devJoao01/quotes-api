@@ -6,6 +6,7 @@ namespace App\Modules\Clients\Repositories;
 
 use App\Modules\Clients\Models\Client;
 use App\Modules\Clients\Repositories\Contracts\ClientRepositoryContract;
+use App\Modules\Quotes\Models\Quote;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -29,6 +30,15 @@ class ClientRepository implements ClientRepositoryContract
         }
 
         return $query->orderBy('name')->orderBy('id')->paginate(perPage: $perPage, page: $page);
+    }
+
+    /** @return LengthAwarePaginator<int, Quote> */
+    public function paginateQuotes(Client $client, int $perPage, int $page): LengthAwarePaginator
+    {
+        return $client->quotes()
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate(perPage: $perPage, page: $page);
     }
 
     public function findByIdOrFail(int $id): Client

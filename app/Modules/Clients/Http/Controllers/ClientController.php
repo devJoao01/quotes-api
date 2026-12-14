@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Modules\Clients\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Clients\Http\Requests\IndexClientQuoteRequest;
 use App\Modules\Clients\Http\Requests\IndexClientRequest;
 use App\Modules\Clients\Http\Requests\StoreClientRequest;
 use App\Modules\Clients\Http\Requests\UpdateClientRequest;
+use App\Modules\Clients\Http\Resources\ClientQuoteResource;
 use App\Modules\Clients\Http\Resources\ClientResource;
 use App\Modules\Clients\Models\Client;
 use App\Modules\Clients\Services\ClientService;
@@ -24,6 +26,16 @@ class ClientController extends Controller
 
         return ClientResource::collection($clients)
             ->additional(['message' => __('clients.listed')])
+            ->response();
+    }
+
+    public function quotes(IndexClientQuoteRequest $request, Client $client): JsonResponse
+    {
+        $quotes = $this->clientService->quotes($client, $request->validated());
+        $quotes->appends($request->safe()->only(['per_page']));
+
+        return ClientQuoteResource::collection($quotes)
+            ->additional(['message' => __('clients.quotes_listed')])
             ->response();
     }
 

@@ -6,6 +6,7 @@ namespace App\Modules\Clients\Services;
 
 use App\Modules\Clients\Models\Client;
 use App\Modules\Clients\Repositories\Contracts\ClientRepositoryContract;
+use App\Modules\Quotes\Models\Quote;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -22,6 +23,19 @@ class ClientService
     {
         return $this->clientRepository->paginate(
             $filters['search'] ?? null,
+            (int) ($filters['per_page'] ?? 15),
+            (int) ($filters['page'] ?? 1),
+        );
+    }
+
+    /**
+     * @param  array{per_page?: int|string, page?: int|string}  $filters
+     * @return LengthAwarePaginator<int, Quote>
+     */
+    public function quotes(Client $client, array $filters): LengthAwarePaginator
+    {
+        return $this->clientRepository->paginateQuotes(
+            $client,
             (int) ($filters['per_page'] ?? 15),
             (int) ($filters['page'] ?? 1),
         );
