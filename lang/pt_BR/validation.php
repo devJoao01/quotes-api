@@ -137,6 +137,7 @@ return [
     'present_with' => 'O campo :attribute deve estar presente quando :values estiver presente.',
     'present_with_all' => 'O campo :attribute deve estar presente quando :values estiverem presentes.',
     'regex' => 'O campo :attribute tem um formato inválido.',
+    'brazilian_phone' => 'O campo :attribute deve ser um telefone fixo ou celular com DDD válido.',
     'required' => 'O campo :attribute é obrigatório.',
     'required_array_keys' => 'O campo :attribute deve conter entradas para: :values.',
     'required_if' => 'O campo :attribute é obrigatório quando :other for :value.',

@@ -9,7 +9,6 @@ use App\Modules\Clients\Models\Client;
 use App\Modules\Quotes\Models\Quote;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
@@ -48,7 +47,7 @@ class UpdateClientTest extends TestCase
         $this->travel(1)->minutes();
         $payload = [
             'name' => 'João da Conceição Atualizado',
-            'document' => '12.345.678/0001-00',
+            'document' => '11.222.333/0001-81',
             'email' => 'joao.atualizado@example.test',
             'phone' => '+55 (11) 99999-9876',
             'address' => "Rua São José, 456\nSão Paulo — SP",
@@ -58,7 +57,7 @@ class UpdateClientTest extends TestCase
             'Authorization' => 'Bearer '.$token->plainTextToken,
         ]);
 
-        $this->assertUpdatedClient($response, $client, $payload);
+        $this->assertUpdatedClient($response, $client, array_replace($payload, ['document' => '11222333000181', 'phone' => '11999999876']));
         $this->assertSame($createdAt, $client->created_at->toIso8601String());
         $this->assertNotSame($oldUpdatedAt, $client->updated_at->toIso8601String());
         $this->assertSame($clientCount, Client::query()->count());
@@ -88,9 +87,9 @@ class UpdateClientTest extends TestCase
     {
         return [
             'name' => ['name', 'Novo nome'],
-            'document' => ['document', (string) Str::uuid()],
+            'document' => ['document', '52998224725'],
             'email' => ['email', 'novo@example.test'],
-            'phone' => ['phone', '+55 (41) 99999-1234'],
+            'phone' => ['phone', '41999991234'],
             'address' => ['address', 'Novo endereço'],
         ];
     }
@@ -259,15 +258,15 @@ class UpdateClientTest extends TestCase
         return $cases;
     }
 
-    public function test_255_character_unicode_values_are_accepted(): void
+    public function test_255_character_unicode_names_are_accepted_with_a_valid_document_and_phone(): void
     {
         Sanctum::actingAs(User::factory()->create());
         $client = Client::factory()->create()->refresh();
         $payload = [
             'name' => str_repeat('á', 255),
-            'document' => str_repeat('ç', 255),
+            'document' => '52998224725',
             'email' => 'unicode@example.test',
-            'phone' => str_repeat('ó', 255),
+            'phone' => '41999991234',
             'address' => rtrim(str_repeat('Endereço São José. ', 20)),
         ];
 

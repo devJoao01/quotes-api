@@ -22,9 +22,9 @@ class ClientFactory extends Factory
     {
         return [
             'name' => fake()->name(),
-            'document' => fake()->numerify('###########'),
+            'document' => fake('pt_BR')->unique()->cpf(false),
             'email' => fake()->safeEmail(),
-            'phone' => fake()->phoneNumber(),
+            'phone' => fake()->numerify('419########'),
             'address' => fake()->address(),
         ];
     }

@@ -39,7 +39,7 @@ class StoreClientTest extends TestCase
         $clientCount = Client::query()->count();
         $payload = [
             'name' => 'João da Conceição',
-            'document' => '12.345.678/0001-00',
+            'document' => '11.222.333/0001-81',
             'email' => 'joao@example.test',
             'phone' => '+55 (11) 99999-1234',
             'address' => "Rua São José, 123\nSão Paulo — SP",
@@ -49,7 +49,7 @@ class StoreClientTest extends TestCase
             'Authorization' => 'Bearer '.$token->plainTextToken,
         ]);
 
-        $this->assertCreatedClient($response, $payload);
+        $this->assertCreatedClient($response, array_replace($payload, ['document' => '11222333000181', 'phone' => '11999991234']));
         $this->assertSame($clientCount + 1, Client::query()->count());
         $this->assertDatabaseHas('personal_access_tokens', ['id' => $token->accessToken->id]);
     }
@@ -199,15 +199,15 @@ class StoreClientTest extends TestCase
         return $cases;
     }
 
-    public function test_255_character_and_unicode_values_are_accepted_without_document_or_phone_rules(): void
+    public function test_255_character_unicode_names_are_accepted_with_a_valid_document_and_phone(): void
     {
         Sanctum::actingAs(User::factory()->create());
         $clientCount = Client::query()->count();
         $payload = [
             'name' => str_repeat('á', 255),
-            'document' => str_repeat('ç', 255),
+            'document' => '52998224725',
             'email' => str_repeat('a', 64).'@example.test',
-            'phone' => str_repeat('ó', 255),
+            'phone' => '41999991234',
             'address' => rtrim(str_repeat('Endereço São João, número 42. ', 20)),
         ];
 

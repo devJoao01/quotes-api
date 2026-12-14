@@ -4,25 +4,31 @@ declare(strict_types=1);
 
 namespace App\Modules\Clients\Http\Requests;
 
+use App\Http\Requests\Concerns\NormalizesBrazilianInputs;
+use App\Rules\BrazilianDocument;
+use App\Rules\BrazilianPhone;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreClientRequest extends FormRequest
 {
+    use NormalizesBrazilianInputs;
+
     public function authorize(): bool
     {
         return true;
     }
 
     /**
-     * @return array<string, list<string>>
+     * @return array<string, list<string|ValidationRule>>
      */
     public function rules(): array
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'document' => ['nullable', 'string', 'max:255', 'unique:clients,document'],
+            'document' => ['bail', 'nullable', 'string', 'max:255', new BrazilianDocument, 'unique:clients,document'],
             'email' => ['nullable', 'string', 'email', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:255'],
+            'phone' => ['bail', 'nullable', 'string', 'max:255', new BrazilianPhone],
             'address' => ['nullable', 'string'],
         ];
     }
