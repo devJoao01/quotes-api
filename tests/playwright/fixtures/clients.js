@@ -1,14 +1,24 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { test as base, expect } from '@playwright/test';
 
 export function makeClientData() {
     const identifier = randomUUID();
+    let document;
+
+    do {
+        document = randomInt(0, 1_000_000_000).toString().padStart(9, '0');
+    } while (/^(\d)\1+$/.test(document));
+
+    for (let length = 9; length <= 10; length++) {
+        const sum = [...document].reduce((total, digit, index) => total + Number(digit) * (length + 1 - index), 0);
+        document += ((sum * 10) % 11) % 10;
+    }
 
     return {
         name: `E2E Client ${identifier}`,
-        document: `E2E-${identifier}`,
+        document,
         email: `e2e-${identifier}@example.test`,
-        phone: '(41) 99999-1234',
+        phone: '41999991234',
         address: 'Rua de Teste, 123, Curitiba - PR',
     };
 }
@@ -124,9 +134,12 @@ export const test = base.extend({
             const client = body.data;
 
             if (Number.isSafeInteger(client?.id)) {
-                const hasMarker = payload.name?.startsWith('E2E') || payload.document?.startsWith('E2E-');
+                const hasMarker = payload.name?.startsWith('E2E');
+                const expectedDocument = typeof payload.document === 'string'
+                    ? payload.document.trim().toUpperCase().replace(/[./-]/g, '')
+                    : payload.document;
                 if (!hasMarker || client.id < 1 || client.name !== payload.name
-                    || (payload.document !== undefined && client.document !== payload.document)) {
+                    || (payload.document !== undefined && client.document !== expectedDocument)) {
                     throw new Error('A resposta não corresponde ao cliente temporário enviado por este teste.');
                 }
 
