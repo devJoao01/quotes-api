@@ -12,6 +12,7 @@ use App\Modules\Quotes\Http\Resources\QuoteResource;
 use App\Modules\Quotes\Models\Quote;
 use App\Modules\Quotes\Services\QuoteService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
 
 class QuoteController extends Controller
 {
@@ -49,6 +50,11 @@ class QuoteController extends Controller
         $this->quoteService->destroy($quote);
 
         return response()->json(['message' => __('quotes.deleted')]);
+    }
+
+    public function pdf(Quote $quote): Response
+    {
+        return $this->quoteService->pdf($quote)->download('orcamento-'.$quote->id.'.pdf');
     }
 
     public function show(Quote $quote): JsonResponse

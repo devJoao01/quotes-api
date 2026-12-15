@@ -27,3 +27,8 @@ Route::delete('quotes/{quote}', [QuoteController::class, 'destroy'])
     ->middleware('auth:sanctum')
     ->whereNumber('quote')
     ->name('quotes.destroy');
+
+Route::get('quotes/{quote}/pdf', [QuoteController::class, 'pdf'])
+    ->middleware('auth:sanctum')
+    ->whereNumber('quote')
+    ->name('quotes.pdf');

@@ -32,6 +32,13 @@ class QuoteRepository implements QuoteRepositoryContract
         return $quote;
     }
 
+    public function latestVersionWithItems(Quote $quote): ?QuoteVersion
+    {
+        return $quote->versions()->with(['items' => function (HasMany $items): void {
+            $items->orderBy('position')->orderBy('id');
+        }])->orderByDesc('version_number')->first();
+    }
+
     public function delete(Quote $quote): void
     {
         foreach ($quote->versions as $version) {

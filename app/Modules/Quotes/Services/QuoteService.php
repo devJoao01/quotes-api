@@ -7,6 +7,8 @@ namespace App\Modules\Quotes\Services;
 use App\Modules\Clients\Repositories\Contracts\ClientRepositoryContract;
 use App\Modules\Quotes\Models\Quote;
 use App\Modules\Quotes\Repositories\Contracts\QuoteRepositoryContract;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Barryvdh\DomPDF\PDF as PdfDocument;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +38,17 @@ class QuoteService
     public function show(Quote $quote): Quote
     {
         return $this->quoteRepository->loadDetails($quote);
+    }
+
+    public function pdf(Quote $quote): PdfDocument
+    {
+        $version = $this->quoteRepository->latestVersionWithItems($quote);
+
+        if ($version === null) {
+            throw ValidationException::withMessages(['quote' => __('quotes.no_version_for_pdf')]);
+        }
+
+        return Pdf::loadView('quotes.pdf', ['quote' => $quote, 'version' => $version]);
     }
 
     public function destroy(Quote $quote): void
