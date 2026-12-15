@@ -28,7 +28,7 @@ class SendQuoteWhatsApp implements ShouldBeEncrypted, ShouldQueue
         public readonly string $template,
         public readonly string $language,
     ) {
-        $this->onConnection('database')->onQueue('whatsapp')->afterCommit();
+        $this->onQueue('whatsapp')->afterCommit();
     }
 
     /**

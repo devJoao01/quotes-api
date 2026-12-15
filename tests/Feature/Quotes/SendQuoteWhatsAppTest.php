@@ -98,7 +98,7 @@ class SendQuoteWhatsAppTest extends TestCase
 
         Queue::assertPushed(SendQuoteWhatsApp::class, function (SendQuoteWhatsApp $job) use ($version, $response): bool {
             return $job instanceof ShouldBeEncrypted && $job->afterCommit === true
-                && $job->connection === 'database' && $job->queue === 'whatsapp' && $job->tries === 1
+                && $job->connection === null && $job->queue === 'whatsapp' && $job->tries === 1
                 && $job->recipient === '5541999991234' && $job->clientName === 'Cliente snapshot'
                 && $job->quoteNumber === $version->quote->number
                 && $job->approvalUrl === $response->json('data.approval_url')
