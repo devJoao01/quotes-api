@@ -48,6 +48,51 @@ test.describe('GET /api/v1/clients', { tag: ['@api', '@clients'] }, () => {
         expect(nextBody.links.prev).toEqual(expect.any(String));
     });
 
+    test('busca por nome parcial, pagina os resultados filtrados e reflete atualização', async ({ request, clients }) => {
+        const marker = makeClientData().name.replace('E2E Client ', '');
+        const query = `Busca ${marker}`.toUpperCase();
+        const second = await clients.create({ name: `E2E Busca ${marker} B` });
+        const first = await clients.create({ name: `E2E Busca ${marker} A` });
+        await clients.create({ name: `E2E Fora ${marker}` });
+
+        const response = await request.get('/api/v1/clients', {
+            params: { query, per_page: 1 },
+        });
+        expect(response.status()).toBe(200);
+        const body = await response.json();
+        expect(body.data).toEqual([first]);
+        expect(body.meta).toMatchObject({ total: 2, per_page: 1, current_page: 1, last_page: 2 });
+        expect(body.links.prev).toBeNull();
+        expect(body.links.next).toEqual(expect.any(String));
+
+        const next = new URL(body.links.next);
+        expect(next.pathname).toBe('/api/v1/clients');
+        expect(next.searchParams.get('query')).toBe(query);
+        expect(next.searchParams.get('per_page')).toBe('1');
+        expect(next.searchParams.get('page')).toBe('2');
+
+        const nextResponse = await request.get(`${next.pathname}${next.search}`);
+        expect(nextResponse.status()).toBe(200);
+        const nextBody = await nextResponse.json();
+        expect(nextBody.data).toEqual([second]);
+        expect(nextBody.meta).toMatchObject({ total: 2, per_page: 1, current_page: 2, last_page: 2 });
+        expect(nextBody.links.next).toBeNull();
+
+        const update = await request.patch(`/api/v1/clients/${first.id}`, {
+            data: { name: `E2E Atualizado ${marker}` },
+        });
+        expect(update.status()).toBe(200);
+
+        const refreshed = await request.get('/api/v1/clients', {
+            params: { query, per_page: 1 },
+        });
+        expect(refreshed.status()).toBe(200);
+        const refreshedBody = await refreshed.json();
+        expect(refreshedBody.data).toEqual([second]);
+        expect(refreshedBody.meta).toMatchObject({ total: 1, per_page: 1, current_page: 1, last_page: 1 });
+        expect(refreshedBody.links.next).toBeNull();
+    });
+
     for (const { perPage, status, message } of [
         { perPage: 100, status: 200 },
         { perPage: 0, status: 422, message: 'O campo itens por página deve ser pelo menos 1.' },

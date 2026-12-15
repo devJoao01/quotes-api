@@ -14,11 +14,13 @@ class ClientRepository implements ClientRepositoryContract
     /**
      * @return LengthAwarePaginator<int, Client>
      */
-    public function paginate(int $perPage, int $page): LengthAwarePaginator
+    public function paginate(int $perPage, int $page, ?string $query = null): LengthAwarePaginator
     {
-        return Client::query()->orderBy('name')
+        return Client::search($query ?? '')
+            ->orderBy('name')
             ->orderBy('id')
-            ->paginate(perPage: $perPage, page: $page);
+            ->paginate(perPage: $perPage, page: $page)
+            ->appends(['query' => $query]);
     }
 
     /** @return LengthAwarePaginator<int, Quote> */
