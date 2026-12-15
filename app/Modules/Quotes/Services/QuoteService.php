@@ -7,6 +7,7 @@ namespace App\Modules\Quotes\Services;
 use App\Modules\Clients\Repositories\Contracts\ClientRepositoryContract;
 use App\Modules\Quotes\Models\Quote;
 use App\Modules\Quotes\Repositories\Contracts\QuoteRepositoryContract;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -16,6 +17,19 @@ class QuoteService
         private readonly QuoteRepositoryContract $quoteRepository,
         private readonly ClientRepositoryContract $clientRepository,
     ) {}
+
+    /**
+     * @param  array{query?: string|null, per_page?: int|string, page?: int|string}  $filters
+     * @return LengthAwarePaginator<int, Quote>
+     */
+    public function index(array $filters): LengthAwarePaginator
+    {
+        return $this->quoteRepository->paginate(
+            (int) ($filters['per_page'] ?? 15),
+            (int) ($filters['page'] ?? 1),
+            $filters['query'] ?? null,
+        );
+    }
 
     /**
      * @param  array{client_id: int|string, service_address: string, description: string, total_cents: int|string, payment_terms?: string|null, items?: list<array{description: string}>}  $data

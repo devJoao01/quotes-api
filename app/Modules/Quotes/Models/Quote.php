@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Laravel\Scout\Searchable;
 
 #[Fillable([
     'client_id',
@@ -26,6 +27,14 @@ class Quote extends Model
 {
     /** @use HasFactory<QuoteFactory> */
     use HasFactory;
+
+    use Searchable;
+
+    /** @return array{number: string} */
+    public function toSearchableArray(): array
+    {
+        return ['number' => $this->number];
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

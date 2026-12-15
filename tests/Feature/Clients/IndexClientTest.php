@@ -6,7 +6,6 @@ namespace Tests\Feature\Clients;
 
 use App\Models\User;
 use App\Modules\Clients\Models\Client;
-use App\Modules\Quotes\Models\Quote;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
@@ -153,13 +152,12 @@ class IndexClientTest extends TestCase
         return ['name' => ['name'], 'email' => ['email']];
     }
 
-    public function test_only_clients_use_scout_with_the_database_engine_and_explicit_searchable_fields(): void
+    public function test_clients_use_scout_with_the_database_engine_and_explicit_searchable_fields(): void
     {
         $client = Client::factory()->make();
 
         $this->assertSame('database', config('scout.driver'));
         $this->assertContains(Searchable::class, class_uses_recursive(Client::class));
-        $this->assertNotContains(Searchable::class, class_uses_recursive(Quote::class));
         $this->assertInstanceOf(DatabaseEngine::class, $client->searchableUsing());
         $this->assertEqualsCanonicalizing(['name', 'email', 'document'], array_keys($client->toSearchableArray()));
         $this->assertSame([
