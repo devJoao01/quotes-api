@@ -38,6 +38,27 @@ class QuoteService
         return $this->quoteRepository->loadDetails($quote);
     }
 
+    public function destroy(Quote $quote): void
+    {
+        DB::transaction(function () use ($quote): void {
+            $quote = $this->quoteRepository->lockForUpdate($quote);
+            $quote = $this->quoteRepository->loadDeletionDetails($quote);
+            $version = $quote->versions->first();
+
+            if ($quote->work_status !== 'open' || $quote->approved_version_id !== null
+                || $quote->completed_at !== null || $quote->cancellation_exists
+                || $quote->materials_exists || $quote->receipts_exists || $quote->expenses_exists
+                || $quote->versions->count() !== 1 || $version->version_number !== 1
+                || $version->status !== 'draft' || $version->sent_at !== null
+                || $version->approved_at !== null || $version->approval_token_hash !== null
+                || $version->client_feedback !== null || $version->fiscal_invoices_exists) {
+                throw ValidationException::withMessages(['quote' => __('quotes.not_deletable')]);
+            }
+
+            $this->quoteRepository->delete($quote);
+        });
+    }
+
     /** @param array<string, mixed> $data */
     public function update(Quote $quote, array $data): Quote
     {

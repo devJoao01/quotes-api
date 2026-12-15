@@ -44,6 +44,13 @@ class QuoteController extends Controller
             ->response();
     }
 
+    public function destroy(Quote $quote): JsonResponse
+    {
+        $this->quoteService->destroy($quote);
+
+        return response()->json(['message' => __('quotes.deleted')]);
+    }
+
     public function show(Quote $quote): JsonResponse
     {
         $quote = $this->quoteService->show($quote);

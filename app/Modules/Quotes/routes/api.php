@@ -22,3 +22,8 @@ Route::patch('quotes/{quote}', [QuoteController::class, 'update'])
     ->middleware('auth:sanctum')
     ->whereNumber('quote')
     ->name('quotes.update');
+
+Route::delete('quotes/{quote}', [QuoteController::class, 'destroy'])
+    ->middleware('auth:sanctum')
+    ->whereNumber('quote')
+    ->name('quotes.destroy');

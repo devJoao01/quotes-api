@@ -23,6 +23,25 @@ class QuoteRepository implements QuoteRepositoryContract
             ->orderByDesc('version_number')->lockForUpdate()->first();
     }
 
+    public function loadDeletionDetails(Quote $quote): Quote
+    {
+        $quote->loadExists(['materials', 'receipts', 'expenses']);
+        $quote->setRelation('versions', $quote->versions()->withExists('fiscalInvoices')
+            ->orderBy('id')->lockForUpdate()->get());
+
+        return $quote;
+    }
+
+    public function delete(Quote $quote): void
+    {
+        foreach ($quote->versions as $version) {
+            $version->items()->delete();
+            $version->delete();
+        }
+
+        $quote->delete();
+    }
+
     /**
      * @param  array<string, mixed>  $data
      * @param  list<array{description: string, position: int}>|null  $items

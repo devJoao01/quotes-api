@@ -22,6 +22,10 @@ interface QuoteRepositoryContract
 
     public function latestVersionForUpdate(Quote $quote): ?QuoteVersion;
 
+    public function loadDeletionDetails(Quote $quote): Quote;
+
+    public function delete(Quote $quote): void;
+
     /**
      * @param  array<string, mixed>  $data
      * @param  list<array{description: string, position: int}>|null  $items
