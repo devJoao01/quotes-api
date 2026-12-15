@@ -22,7 +22,7 @@ class ClientController extends Controller
     public function index(IndexClientRequest $request): JsonResponse
     {
         $clients = $this->clientService->index($request->validated());
-        $clients->appends($request->safe()->only(['search', 'per_page']));
+        $clients->appends($request->safe()->only(['per_page']));
 
         return ClientResource::collection($clients)
             ->additional(['message' => __('clients.listed')])

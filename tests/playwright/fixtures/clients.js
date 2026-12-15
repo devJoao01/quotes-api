@@ -30,6 +30,28 @@ function assertLocalEnvironment(baseURL) {
     }
 }
 
+export async function listClients(request) {
+    const clients = [];
+    const visited = new Set();
+    let path = '/api/v1/clients?per_page=100';
+
+    while (path) {
+        if (visited.has(path)) {
+            throw new Error('A paginação de clientes repetiu uma página.');
+        }
+        visited.add(path);
+        const response = await request.get(path);
+        expect(response.status()).toBe(200);
+        const body = await response.json();
+        expect(Array.isArray(body.data)).toBe(true);
+        clients.push(...body.data);
+        const next = body.links.next ? new URL(body.links.next) : null;
+        path = next ? `${next.pathname}${next.search}` : null;
+    }
+
+    return clients;
+}
+
 function requestHeaders(headers = {}, token) {
     const result = Object.fromEntries(Object.entries(headers)
         .filter(([name]) => !['authorization', 'cookie'].includes(name.toLowerCase())));

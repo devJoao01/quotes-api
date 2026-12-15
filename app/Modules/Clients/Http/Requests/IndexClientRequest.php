@@ -19,19 +19,17 @@ class IndexClientRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'search' => ['nullable', 'string', 'max:255'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'page' => ['sometimes', 'integer', 'min:1', 'max:2147483647'],
         ];
     }
 
     /**
-     * @return array{search: string, per_page: string, page: string}
+     * @return array{per_page: string, page: string}
      */
     public function attributes(): array
     {
         return [
-            'search' => 'busca',
             'per_page' => 'itens por página',
             'page' => 'página',
         ];

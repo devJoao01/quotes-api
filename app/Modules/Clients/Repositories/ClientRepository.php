@@ -7,36 +7,16 @@ namespace App\Modules\Clients\Repositories;
 use App\Modules\Clients\Models\Client;
 use App\Modules\Clients\Repositories\Contracts\ClientRepositoryContract;
 use App\Modules\Quotes\Models\Quote;
-use App\Rules\BrazilianDocument;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Eloquent\Builder;
 
 class ClientRepository implements ClientRepositoryContract
 {
     /**
      * @return LengthAwarePaginator<int, Client>
      */
-    public function paginate(?string $search, int $perPage, int $page): LengthAwarePaginator
+    public function paginate(int $perPage, int $page): LengthAwarePaginator
     {
-        $query = Client::query();
-
-        if ($search !== null && $search !== '') {
-            $searchPattern = $this->searchPattern($search);
-            $normalizedDocumentSearch = BrazilianDocument::normalize($search) ?? $search;
-            $documentSearchPattern = $this->searchPattern($normalizedDocumentSearch);
-
-            $query->where(function (Builder $searchQuery) use ($searchPattern, $documentSearchPattern): void {
-                $searchQuery->whereLike('name', $searchPattern)
-                    ->orWhereLike('email', $searchPattern)
-                    ->orWhereLike('document', $searchPattern);
-
-                if ($documentSearchPattern !== $searchPattern) {
-                    $searchQuery->orWhereLike('document', $documentSearchPattern);
-                }
-            });
-        }
-
-        return $query->orderBy('name')
+        return Client::query()->orderBy('name')
             ->orderBy('id')
             ->paginate(perPage: $perPage, page: $page);
     }
@@ -88,12 +68,5 @@ class ClientRepository implements ClientRepositoryContract
     public function create(array $data): Client
     {
         return Client::query()->create($data);
-    }
-
-    private function searchPattern(string $search): string
-    {
-        $escapedSearch = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
-
-        return '%'.$escapedSearch.'%';
     }
 }

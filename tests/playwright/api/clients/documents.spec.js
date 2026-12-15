@@ -1,4 +1,4 @@
-import { test, expect, makeClientData } from '../../fixtures/clients.js';
+import { test, expect, makeClientData, listClients } from '../../fixtures/clients.js';
 
 function maskCpf(document) {
     return document.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
@@ -58,9 +58,9 @@ test.describe('Documentos de clientes', { tag: ['@api', '@clients'] }, () => {
             expect(preserved.status()).toBe(200);
             expect((await preserved.json()).data).toEqual(existing);
 
-            const search = await request.get('/api/v1/clients', { params: { search: payload.name } });
-            expect(search.status()).toBe(200);
-            expect((await search.json()).data).toEqual([]);
+            expect(await listClients(request)).not.toEqual(expect.arrayContaining([
+                expect.objectContaining({ email: payload.email }),
+            ]));
         });
     }
 });

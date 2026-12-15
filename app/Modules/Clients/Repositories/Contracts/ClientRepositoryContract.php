@@ -13,7 +13,7 @@ interface ClientRepositoryContract
     /**
      * @return LengthAwarePaginator<int, Client>
      */
-    public function paginate(?string $search, int $perPage, int $page): LengthAwarePaginator;
+    public function paginate(int $perPage, int $page): LengthAwarePaginator;
 
     /** @return LengthAwarePaginator<int, Quote> */
     public function paginateQuotes(Client $client, int $perPage, int $page): LengthAwarePaginator;

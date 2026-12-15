@@ -1,4 +1,4 @@
-import { test, expect, makeClientData } from '../../fixtures/clients.js';
+import { test, expect, makeClientData, listClients } from '../../fixtures/clients.js';
 
 test.describe('POST /api/v1/clients', { tag: ['@api', '@clients'] }, () => {
 
@@ -53,11 +53,9 @@ test.describe('POST /api/v1/clients', { tag: ['@api', '@clients'] }, () => {
             errors: { document: ['O campo CPF/CNPJ já está sendo utilizado.'] },
         });
 
-        const search = await request.get('/api/v1/clients', { params: { search: payload.name } });
-        expect(search.status()).toBe(200);
-        const results = await search.json();
-        expect(results.data).toEqual([]);
-        expect(results.meta.total).toBe(0);
+        expect(await listClients(request)).not.toEqual(expect.arrayContaining([
+            expect.objectContaining({ email: payload.email }),
+        ]));
 
         const persisted = await request.get(`/api/v1/clients/${existing.id}`);
         expect(persisted.status()).toBe(200);
@@ -87,13 +85,9 @@ test.describe('POST /api/v1/clients', { tag: ['@api', '@clients'] }, () => {
                 const message = 'O campo nome não pode ser superior a 255 caracteres.';
                 expect(body).toEqual({ message, errors: { name: [message] } });
 
-                const search = await request.get('/api/v1/clients', {
-                    params: { search: payload.document },
-                });
-                expect(search.status()).toBe(200);
-                const results = await search.json();
-                expect(results.data).toEqual([]);
-                expect(results.meta.total).toBe(0);
+                expect(await listClients(request)).not.toEqual(expect.arrayContaining([
+                    expect.objectContaining({ email: payload.email }),
+                ]));
             }
         });
     }

@@ -1,4 +1,4 @@
-import { test, expect, makeClientData } from '../../fixtures/clients.js';
+import { test, expect, makeClientData, listClients } from '../../fixtures/clients.js';
 
 test.use({ auth: false });
 
@@ -30,9 +30,9 @@ for (const operation of [
             expect(persisted.status()).toBe(200);
             expect((await persisted.json()).data).toEqual(client);
         } else if (operation.method === 'POST') {
-            const search = await authenticatedRequest.get('/api/v1/clients', { params: { search: payload.document } });
-            expect(search.status()).toBe(200);
-            expect((await search.json()).data).toEqual([]);
+            expect(await listClients(authenticatedRequest)).not.toEqual(expect.arrayContaining([
+                expect.objectContaining({ email: payload.email }),
+            ]));
         }
     });
 }

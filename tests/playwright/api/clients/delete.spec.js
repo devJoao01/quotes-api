@@ -1,4 +1,4 @@
-import { test, expect } from '../../fixtures/clients.js';
+import { test, expect, listClients } from '../../fixtures/clients.js';
 
 test('DELETE resolve e exclui o próprio cliente com zero à esquerda no ID', async ({ request, clients }) => {
     const client = await clients.create();
@@ -12,7 +12,7 @@ test('DELETE resolve e exclui o próprio cliente com zero à esquerda no ID', as
     expect(await persisted.json()).toEqual({ message: 'Cliente não encontrado.' });
 });
 
-test('DELETE exclui o cliente e o remove da consulta e da busca', async ({ request, clients }) => {
+test('DELETE exclui o cliente e o remove da consulta e da listagem', async ({ request, clients }) => {
     const client = await clients.create();
 
     const response = await request.delete(`/api/v1/clients/${client.id}`);
@@ -24,13 +24,9 @@ test('DELETE exclui o cliente e o remove da consulta e da busca', async ({ reque
     expect(persisted.status()).toBe(404);
     expect(await persisted.json()).toEqual({ message: 'Cliente não encontrado.' });
 
-    const list = await request.get('/api/v1/clients', {
-        params: { search: client.document },
-    });
-    expect(list.status()).toBe(200);
-    const body = await list.json();
-    expect(body.data).toEqual([]);
-    expect(body.meta.total).toBe(0);
+    expect(await listClients(request)).not.toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: client.id }),
+    ]));
 });
 
 test('DELETE repetido retorna 404 após a exclusão do próprio cliente', async ({ request, clients }) => {

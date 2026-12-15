@@ -16,13 +16,12 @@ class ClientService
     public function __construct(private readonly ClientRepositoryContract $clientRepository) {}
 
     /**
-     * @param  array{search?: string|null, per_page?: int|string, page?: int|string}  $filters
+     * @param  array{per_page?: int|string, page?: int|string}  $filters
      * @return LengthAwarePaginator<int, Client>
      */
     public function index(array $filters): LengthAwarePaginator
     {
         return $this->clientRepository->paginate(
-            $filters['search'] ?? null,
             (int) ($filters['per_page'] ?? 15),
             (int) ($filters['page'] ?? 1),
         );

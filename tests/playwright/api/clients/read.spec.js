@@ -1,48 +1,50 @@
-import { test, expect, makeClientData } from '../../fixtures/clients.js';
+import { test, expect, makeClientData, listClients } from '../../fixtures/clients.js';
 
 test.describe('GET /api/v1/clients', { tag: ['@api', '@clients'] }, () => {
 
-    test('lista clientes filtrados pelo marcador exclusivo do teste', async ({ request, clients }) => {
-        const marker = makeClientData().name;
-        const matching = await clients.create({ name: `${marker} encontrado` });
-        await clients.create();
-
-        const response = await request.get('/api/v1/clients', { params: { search: marker } });
+    test('lista os clientes cadastrados com paginação', async ({ request, clients }) => {
+        const first = await clients.create();
+        const second = await clients.create();
+        const allClients = await listClients(request);
+        expect(allClients).toEqual(expect.arrayContaining([first, second]));
+        const response = await request.get('/api/v1/clients');
         expect(response.status()).toBe(200);
         const body = await response.json();
 
         expect(body.message).toBe('Clientes consultados com sucesso.');
-        expect(body.data).toEqual([matching]);
-        expect(body.meta).toMatchObject({ total: 1, current_page: 1 });
+        expect(body.data).toEqual(allClients.slice(0, 15));
+        expect(body.meta).toMatchObject({ total: allClients.length, per_page: 15, current_page: 1 });
     });
 
-    test('pagina clientes do teste e navega pelo link seguinte mantendo os filtros', async ({ request, clients }) => {
+    test('pagina clientes e navega pelo link seguinte mantendo o tamanho da página', async ({ request, clients }) => {
         const marker = makeClientData().name;
         const second = await clients.create({ name: `${marker} B` });
         const first = await clients.create({ name: `${marker} A` });
+        const allClients = await listClients(request);
+        const firstIndex = allClients.findIndex(client => client.id === first.id);
+        expect(firstIndex).toBeGreaterThanOrEqual(0);
+        expect(allClients[firstIndex + 1]).toEqual(second);
 
         const response = await request.get('/api/v1/clients', {
-            params: { search: marker, per_page: 1 },
+            params: { per_page: 1, page: firstIndex + 1 },
         });
         expect(response.status()).toBe(200);
         const body = await response.json();
         expect(body.data).toEqual([first]);
-        expect(body.meta).toMatchObject({ total: 2, per_page: 1, current_page: 1, last_page: 2 });
-        expect(body.links.prev).toBeNull();
+        expect(body.meta).toMatchObject({ total: allClients.length, per_page: 1, current_page: firstIndex + 1, last_page: allClients.length });
         expect(body.links.next).toEqual(expect.any(String));
 
         const next = new URL(body.links.next);
         expect(next.pathname).toBe('/api/v1/clients');
-        expect(next.searchParams.get('search')).toBe(marker);
         expect(next.searchParams.get('per_page')).toBe('1');
-        expect(next.searchParams.get('page')).toBe('2');
+        expect(next.searchParams.get('page')).toBe(String(firstIndex + 2));
+        expect([...next.searchParams.keys()].sort()).toEqual(['page', 'per_page']);
 
         const nextResponse = await request.get(`${next.pathname}${next.search}`);
         expect(nextResponse.status()).toBe(200);
         const nextBody = await nextResponse.json();
         expect(nextBody.data).toEqual([second]);
-        expect(nextBody.meta).toMatchObject({ total: 2, per_page: 1, current_page: 2, last_page: 2 });
-        expect(nextBody.links.next).toBeNull();
+        expect(nextBody.meta).toMatchObject({ total: allClients.length, per_page: 1, current_page: firstIndex + 2, last_page: allClients.length });
         expect(nextBody.links.prev).toEqual(expect.any(String));
     });
 
@@ -52,20 +54,25 @@ test.describe('GET /api/v1/clients', { tag: ['@api', '@clients'] }, () => {
         { perPage: 101, status: 422, message: 'O campo itens por página não pode ser superior a 100.' },
     ]) {
         test(`per_page=${perPage} retorna ${status}`, async ({ request, clients }) => {
-            const marker = makeClientData().name;
-            const client = await clients.create({ name: marker });
+            const client = await clients.create();
             const response = await request.get('/api/v1/clients', {
-                params: { search: marker, per_page: perPage },
+                params: { per_page: perPage },
             });
             expect(response.status()).toBe(status);
             const body = await response.json();
 
             if (status === 200) {
                 expect(body.message).toBe('Clientes consultados com sucesso.');
-                expect(body.data).toEqual([client]);
-                expect(body.meta).toMatchObject({ total: 1, per_page: perPage, current_page: 1, last_page: 1 });
+                const allClients = await listClients(request);
+                expect(allClients).toContainEqual(client);
+                expect(body.data).toEqual(allClients.slice(0, perPage));
+                expect(body.meta).toMatchObject({ total: allClients.length, per_page: perPage, current_page: 1, last_page: Math.ceil(allClients.length / perPage) });
                 expect(body.links.prev).toBeNull();
-                expect(body.links.next).toBeNull();
+                if (allClients.length <= perPage) {
+                    expect(body.links.next).toBeNull();
+                } else {
+                    expect(body.links.next).toEqual(expect.any(String));
+                }
             } else {
                 expect(body).toEqual({ message, errors: { per_page: [message] } });
             }
