@@ -116,16 +116,20 @@ function cleanupQuotes(array $input): array
             throw new LogicException('Refusing to clean quotes for an unowned client.');
         }
 
-        $quotes = $client->quotes()->orderBy('id')->lockForUpdate()->get();
+        $quotes = $client->quotes()
+            ->withExists(['materials', 'receipts', 'expenses', 'cancellation'])
+            ->orderBy('id')->lockForUpdate()->get();
         $quoteIds = $quotes->modelKeys();
-        $versions = QuoteVersion::query()->whereIn('quote_id', $quoteIds)->orderBy('id')->lockForUpdate()->get();
+        $versions = QuoteVersion::query()->whereIn('quote_id', $quoteIds)
+            ->withExists('fiscalInvoices')
+            ->orderBy('id')->lockForUpdate()->get();
         $versionIds = $versions->modelKeys();
 
         foreach ($quotes as $quote) {
             if ($quote->work_status !== 'open' || $quote->completed_at !== null || $quote->approved_version_id !== null
                 || $versions->where('quote_id', $quote->id)->count() !== 1
-                || $quote->materials()->exists() || $quote->receipts()->exists()
-                || $quote->expenses()->exists() || $quote->cancellation()->exists()) {
+                || $quote->materials_exists || $quote->receipts_exists
+                || $quote->expenses_exists || $quote->cancellation_exists) {
                 throw new LogicException('Refusing to clean quotes outside the draft creation workflow.');
             }
         }
@@ -134,7 +138,7 @@ function cleanupQuotes(array $input): array
             if ($version->version_number !== 1 || $version->status !== 'draft'
                 || $version->approval_token_hash !== null || $version->sent_at !== null
                 || $version->approved_at !== null || $version->client_feedback !== null
-                || $version->fiscalInvoices()->exists()) {
+                || $version->fiscal_invoices_exists) {
                 throw new LogicException('Refusing to clean an advanced quote version.');
             }
         }

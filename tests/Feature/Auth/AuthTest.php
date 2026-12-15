@@ -68,6 +68,87 @@ class AuthTest extends TestCase
             ]);
     }
 
+    public function test_login_succeeds_after_a_token_authenticated_request_in_the_same_application(): void
+    {
+        $user = User::factory()->create();
+        $credentials = ['email' => $user->email, 'password' => 'password'];
+
+        $firstLogin = $this->postJson('/api/v1/auth/login', $credentials)->assertOk();
+        $firstToken = $firstLogin->json('token');
+        $storedToken = $user->tokens()->sole();
+
+        $this->requestWithToken('GET', '/api/v1/auth/me', $firstToken)
+            ->assertOk()
+            ->assertJsonPath('data.id', $user->id);
+        $this->assertSame('sanctum', Auth::getDefaultDriver());
+
+        $secondLogin = $this->postJson('/api/v1/auth/login', $credentials)
+            ->assertOk()
+            ->assertJsonPath('data.id', $user->id);
+
+        $this->assertNotSame($firstToken, $secondLogin->json('token'));
+        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $storedToken->id]);
+        $this->assertSame(1, $user->tokens()->count());
+        $this->requestWithToken('GET', '/api/v1/auth/me', $firstToken)->assertUnauthorized();
+        $this->requestWithToken('GET', '/api/v1/auth/me', $secondLogin->json('token'))->assertOk();
+    }
+
+    public function test_login_rehashes_an_outdated_password_after_validating_credentials(): void
+    {
+        $this->app['config']->set('hashing.driver', 'bcrypt');
+        $this->app['config']->set('hashing.bcrypt.rounds', 6);
+        Hash::forgetDrivers();
+        $user = User::factory()->create();
+        $passwordHash = $user->password;
+        $oldToken = $user->createToken('old-device');
+
+        $this->app['config']->set('hashing.bcrypt.rounds', 7);
+        Hash::forgetDrivers();
+        $this->assertTrue(Hash::needsRehash($passwordHash));
+
+        $response = $this->postJson('/api/v1/auth/login', [
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertOk();
+
+        $updatedHash = $user->fresh()->password;
+        $this->assertNotSame($passwordHash, $updatedHash);
+        $this->assertTrue(Hash::check('password', $updatedHash));
+        $this->assertFalse(Hash::needsRehash($updatedHash));
+        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $oldToken->accessToken->id]);
+        $this->assertSame(1, $user->tokens()->count());
+        $this->requestWithToken('GET', '/api/v1/auth/me', $response->json('token'))->assertOk();
+    }
+
+    public function test_invalid_login_does_not_rehash_an_outdated_password_or_revoke_tokens(): void
+    {
+        $this->app['config']->set('hashing.driver', 'bcrypt');
+        $this->app['config']->set('hashing.bcrypt.rounds', 6);
+        Hash::forgetDrivers();
+        $user = User::factory()->create();
+        $passwordHash = $user->password;
+        $token = $user->createToken('existing');
+
+        $this->app['config']->set('hashing.bcrypt.rounds', 7);
+        Hash::forgetDrivers();
+        $this->assertTrue(Hash::needsRehash($passwordHash));
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => $user->email,
+            'password' => 'wrong-password',
+        ])
+            ->assertUnauthorized()
+            ->assertExactJson(['message' => __('auth.failed')]);
+
+        $this->assertSame($passwordHash, $user->fresh()->password);
+        $this->assertSame(1, $user->tokens()->count());
+        $this->assertDatabaseHas('personal_access_tokens', [
+            'id' => $token->accessToken->id,
+            'token' => $token->accessToken->token,
+        ]);
+        $this->requestWithToken('GET', '/api/v1/auth/me', $token->plainTextToken)->assertOk();
+    }
+
     public function test_login_revokes_previous_tokens_and_preserves_other_users_tokens(): void
     {
         $user = User::factory()->create();

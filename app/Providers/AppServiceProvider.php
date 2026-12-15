@@ -2,13 +2,7 @@
 
 namespace App\Providers;
 
-use App\Modules\Auth\Repositories\Contracts\UserRepositoryContract;
-use App\Modules\Auth\Repositories\UserRepository;
 use App\Modules\Clients\Models\Client;
-use App\Modules\Clients\Repositories\ClientRepository;
-use App\Modules\Clients\Repositories\Contracts\ClientRepositoryContract;
-use App\Modules\Quotes\Repositories\Contracts\QuoteRepositoryContract;
-use App\Modules\Quotes\Repositories\QuoteRepository;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
@@ -20,27 +14,16 @@ use Illuminate\Support\ServiceProvider;
 class AppServiceProvider extends ServiceProvider
 {
     /**
-     * Register any application services.
-     */
-    public function register(): void
-    {
-        $this->app->bind(UserRepositoryContract::class, UserRepository::class);
-        $this->app->bind(ClientRepositoryContract::class, ClientRepository::class);
-        $this->app->bind(QuoteRepositoryContract::class, QuoteRepository::class);
-    }
-
-    /**
      * Bootstrap any application services.
      */
     public function boot(): void
     {
         Route::bind('client', function (string $value): Client {
-            $identifier = ltrim($value, '0');
-            $maximum = '9223372036854775807';
+            $identifier = filter_var(ltrim($value, '0'), FILTER_VALIDATE_INT, [
+                'options' => ['min_range' => 1, 'max_range' => PHP_INT_MAX],
+            ]);
 
-            if ($identifier === '' || ! ctype_digit($identifier)
-                || strlen($identifier) > strlen($maximum)
-                || (strlen($identifier) === strlen($maximum) && strcmp($identifier, $maximum) > 0)) {
+            if ($identifier === false) {
                 throw (new ModelNotFoundException)->setModel(Client::class, [$value]);
             }
 

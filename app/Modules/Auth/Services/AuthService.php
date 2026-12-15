@@ -7,8 +7,8 @@ namespace App\Modules\Auth\Services;
 use App\Models\User;
 use App\Modules\Auth\Exceptions\InvalidCredentialsException;
 use App\Modules\Auth\Repositories\Contracts\UserRepositoryContract;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 
 class AuthService
 {
@@ -22,10 +22,13 @@ class AuthService
     {
         return DB::transaction(function () use ($credentials): array {
             $user = $this->userRepository->findByEmail($credentials['email']);
+            $provider = Auth::createUserProvider('users');
 
-            if ($user === null || ! Hash::check($credentials['password'], $user->password)) {
+            if ($user === null || ! $provider->validateCredentials($user, $credentials)) {
                 throw new InvalidCredentialsException;
             }
+
+            $provider->rehashPasswordIfRequired($user, $credentials);
 
             $user->tokens()->delete();
             $token = $user->createToken('api-access')->plainTextToken;

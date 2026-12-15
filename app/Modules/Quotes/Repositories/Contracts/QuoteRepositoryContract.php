@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Modules\Quotes\Repositories\Contracts;
 
 use App\Modules\Quotes\Models\Quote;
+use App\Modules\Quotes\Repositories\QuoteRepository;
+use Illuminate\Container\Attributes\Bind;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
+#[Bind(QuoteRepository::class)]
 interface QuoteRepositoryContract
 {
     /** @return LengthAwarePaginator<int, Quote> */

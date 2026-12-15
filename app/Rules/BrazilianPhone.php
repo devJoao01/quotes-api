@@ -7,8 +7,7 @@ namespace App\Rules;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Translation\PotentiallyTranslatedString;
-use LaravelLegends\PtBrValidator\Rules\CelularComDdd;
-use LaravelLegends\PtBrValidator\Rules\TelefoneComDdd;
+use Propaganistas\LaravelPhone\PhoneNumber;
 
 class BrazilianPhone implements ValidationRule
 {
@@ -19,15 +18,18 @@ class BrazilianPhone implements ValidationRule
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        if (! is_string($value) || preg_match('/\A[1-9]{2}(?:[0-9]{8}|9[0-9]{8})\z/', $value) !== 1) {
+        if (! is_string($value) || ! ctype_digit($value) || ! in_array(strlen($value), [10, 11], true)) {
             $fail('validation.brazilian_phone')->translate();
 
             return;
         }
 
-        $formatted = sprintf('(%s) %s-%s', substr($value, 0, 2), substr($value, 2, -4), substr($value, -4));
-        $rule = strlen($value) === 10 ? new TelefoneComDdd : new CelularComDdd;
-        $rule->validate($attribute, $formatted, $fail);
+        $phone = new PhoneNumber('+55'.$value, 'BR');
+
+        if (! $phone->isValid() || ! $phone->isOfCountry('BR') || ! $phone->isOfType(['fixed_line', 'mobile'])
+            || $phone->formatE164() !== '+55'.$value) {
+            $fail('validation.brazilian_phone')->translate();
+        }
     }
 
     public static function normalize(mixed $value): mixed
