@@ -7,6 +7,7 @@ namespace App\Modules\Clients\Repositories;
 use App\Modules\Clients\Models\Client;
 use App\Modules\Clients\Repositories\Contracts\ClientRepositoryContract;
 use App\Modules\Quotes\Models\Quote;
+use App\Rules\BrazilianDocument;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -20,16 +21,23 @@ class ClientRepository implements ClientRepositoryContract
         $query = Client::query();
 
         if ($search !== null && $search !== '') {
-            $pattern = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
+            $searchPattern = $this->searchPattern($search);
+            $documentSearchPattern = $this->searchPattern(BrazilianDocument::normalize($search) ?? $search);
 
-            $query->where(function (Builder $query) use ($pattern): void {
-                $query->whereLike('name', $pattern)
-                    ->orWhereLike('email', $pattern)
-                    ->orWhereLike('document', $pattern);
+            $query->where(function (Builder $searchQuery) use ($searchPattern, $documentSearchPattern): void {
+                $searchQuery->whereLike('name', $searchPattern)
+                    ->orWhereLike('email', $searchPattern)
+                    ->orWhereLike('document', $searchPattern);
+
+                if ($documentSearchPattern !== $searchPattern) {
+                    $searchQuery->orWhereLike('document', $documentSearchPattern);
+                }
             });
         }
 
-        return $query->orderBy('name')->orderBy('id')->paginate(perPage: $perPage, page: $page);
+        return $query->orderBy('name')
+            ->orderBy('id')
+            ->paginate(perPage: $perPage, page: $page);
     }
 
     /** @return LengthAwarePaginator<int, Quote> */
@@ -48,7 +56,9 @@ class ClientRepository implements ClientRepositoryContract
 
     public function findByIdForUpdateOrFail(int $id): Client
     {
-        return Client::query()->lockForUpdate()->findOrFail($id);
+        return Client::query()
+            ->lockForUpdate()
+            ->findOrFail($id);
     }
 
     public function hasQuotes(Client $client): bool
@@ -77,5 +87,10 @@ class ClientRepository implements ClientRepositoryContract
     public function create(array $data): Client
     {
         return Client::query()->create($data);
+    }
+
+    private function searchPattern(string $search): string
+    {
+        return '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
     }
 }

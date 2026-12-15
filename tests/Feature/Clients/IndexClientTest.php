@@ -136,6 +136,64 @@ class IndexClientTest extends TestCase
         return ['name' => ['name'], 'email' => ['email'], 'document' => ['document']];
     }
 
+    #[DataProvider('documentSearches')]
+    public function test_document_search_accepts_masked_and_compact_values_without_modifying_the_client(string $document, string $search): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $client = Client::factory()->create(['document' => $document])->refresh();
+        $attributes = $client->getAttributes();
+        $count = Client::query()->count();
+
+        $response = $this->getJson('/api/v1/clients?'.http_build_query(['search' => $search]))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $client->id)
+            ->assertJsonPath('data.0.document', $document)
+            ->assertJsonPath('meta.total', 1);
+
+        parse_str(parse_url($response->json('links.first'), PHP_URL_QUERY), $query);
+        $this->assertSame(trim($search), $query['search']);
+        $this->assertSame($attributes, $client->fresh()->getAttributes());
+        $this->assertSame($count, Client::query()->count());
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function documentSearches(): array
+    {
+        return [
+            'masked CPF' => ['52998224725', '529.982.247-25'],
+            'compact CPF' => ['52998224725', '52998224725'],
+            'partial compact CPF' => ['52998224725', '529982'],
+            'leading zero CPF' => ['01234567890', '012.345.678-90'],
+            'masked numeric CNPJ' => ['11222333000181', '11.222.333/0001-81'],
+            'compact numeric CNPJ' => ['11222333000181', '11222333000181'],
+            'masked alphanumeric CNPJ' => ['12ABC34501DE35', '12.ABC.345/01DE-35'],
+            'lowercase compact CNPJ' => ['12ABC34501DE35', '12abc34501de35'],
+            'padded lowercase masked CNPJ' => ['12ABC34501DE35', ' 12.abc.345/01de-35 '],
+            'legacy masked document' => ['529.982.247-25', '529.982.247-25'],
+        ];
+    }
+
+    public function test_document_normalization_does_not_replace_the_original_name_or_email_search(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $search = '529.982.247-25';
+        $documentMatch = Client::factory()->create(['document' => '52998224725']);
+        $nameMatch = Client::factory()->create(['name' => 'Contato '.$search]);
+        $emailMatch = Client::factory()->create(['email' => $search.'@example.test']);
+        Client::factory()->create(['name' => 'Contato 529X982X247-25', 'email' => '529X982X247-25@example.test']);
+
+        $response = $this->getJson('/api/v1/clients?'.http_build_query(['search' => $search]))
+            ->assertOk()
+            ->assertJsonCount(3, 'data')
+            ->assertJsonPath('meta.total', 3);
+
+        $this->assertEqualsCanonicalizing(
+            [$documentMatch->id, $nameMatch->id, $emailMatch->id],
+            array_column($response->json('data'), 'id'),
+        );
+    }
+
     public function test_search_trims_whitespace_and_supports_accented_text(): void
     {
         Sanctum::actingAs(User::factory()->create());

@@ -28,7 +28,15 @@ class UpdateClientRequest extends FormRequest
     {
         return [
             'name' => ['sometimes', 'required', 'string', 'max:255'],
-            'document' => ['sometimes', 'bail', 'nullable', 'string', 'max:255', new BrazilianDocument, Rule::unique('clients', 'document')->ignore($this->route('client'))],
+            'document' => [
+                'sometimes',
+                'bail',
+                'nullable',
+                'string',
+                'max:255',
+                new BrazilianDocument,
+                Rule::unique('clients', 'document')->ignore($this->route('client')),
+            ],
             'email' => ['sometimes', 'nullable', 'string', 'email', 'max:255'],
             'phone' => ['sometimes', 'bail', 'nullable', 'string', 'max:255', new BrazilianPhone],
             'address' => ['sometimes', 'nullable', 'string'],
