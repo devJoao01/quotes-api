@@ -1,0 +1,26 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Quotes\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Modules\Quotes\Http\Requests\StoreQuoteRequest;
+use App\Modules\Quotes\Http\Resources\QuoteResource;
+use App\Modules\Quotes\Services\QuoteService;
+use Illuminate\Http\JsonResponse;
+
+class QuoteController extends Controller
+{
+    public function __construct(private readonly QuoteService $quoteService) {}
+
+    public function store(StoreQuoteRequest $request): JsonResponse
+    {
+        $quote = $this->quoteService->create($request->validated());
+
+        return QuoteResource::make($quote)
+            ->additional(['message' => __('quotes.created')])
+            ->response()
+            ->setStatusCode(201);
+    }
+}

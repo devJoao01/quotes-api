@@ -6,6 +6,8 @@ use App\Modules\Auth\Repositories\Contracts\UserRepositoryContract;
 use App\Modules\Auth\Repositories\UserRepository;
 use App\Modules\Clients\Repositories\ClientRepository;
 use App\Modules\Clients\Repositories\Contracts\ClientRepositoryContract;
+use App\Modules\Quotes\Repositories\Contracts\QuoteRepositoryContract;
+use App\Modules\Quotes\Repositories\QuoteRepository;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,6 +23,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(UserRepositoryContract::class, UserRepository::class);
         $this->app->bind(ClientRepositoryContract::class, ClientRepository::class);
+        $this->app->bind(QuoteRepositoryContract::class, QuoteRepository::class);
     }
 
     /**

@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Quotes\Repositories;
+
+use App\Modules\Quotes\Models\Quote;
+use App\Modules\Quotes\Repositories\Contracts\QuoteRepositoryContract;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class QuoteRepository implements QuoteRepositoryContract
+{
+    /**
+     * @param  array{client_id: int, number: string, work_status: string}  $data
+     * @param  array{version_number: int, status: string, client_snapshot: array{name: string, document: string|null, email: string|null, phone: string|null, address: string|null}, service_address: string, description: string, total_cents: int, payment_terms: string|null}  $versionData
+     * @param  list<array{description: string, position: int}>  $items
+     */
+    public function create(array $data, array $versionData, array $items): Quote
+    {
+        $quote = Quote::query()->create($data);
+        $version = $quote->versions()->create($versionData);
+        $version->items()->createMany($items);
+
+        return $quote->load([
+            'versions.items' => function (HasMany $items): void {
+                $items->orderBy('position')->orderBy('id');
+            },
+        ]);
+    }
+}
