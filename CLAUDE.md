@@ -144,3 +144,19 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 - Start the environment with `docker compose up -d` when needed.
 - This project uses a custom Docker Compose setup, not Laravel Sail.
 - The local Boost MCP configuration runs through Docker. When regenerating it with `boost:install` or `boost:update`, preserve the Docker command and the host project path in `.codex/config.toml` and `.mcp.json`.
+
+## Project testing strategy
+
+- PHPUnit and Playwright both provide automated tests. Regression is a purpose of tests across these layers, not a responsibility exclusive to Playwright.
+- Use PHPUnit in `tests/Unit` for isolated calculations, normalization, and domain rules that do not need HTTP, a database, or the application container.
+- Use PHPUnit in `tests/Feature` for API contracts, authentication, request validation, persistence, relationships, transactions, rollback, and business restrictions. Tests that need the Laravel application belong here even when they exercise a small function.
+- Use Playwright API tests in `tests/playwright/api` for a small set of critical workflows against the running application, such as authenticating, creating, retrieving, updating, and deleting a client. Keep endpoint-specific edge-case matrices primarily in PHPUnit.
+- Use Playwright browser tests for UI behavior, frontend-to-backend E2E journeys, viewport/device responsiveness, and visual regression when a frontend is available. Do not treat API tests as evidence of responsive UI coverage; this repository currently configures API tests only.
+- Prefer many focused PHPUnit tests and fewer critical Playwright journeys. Give each scenario a primary layer; repeat coverage only for a deliberate cross-layer risk, not automatically for every validation case.
+- Keep tests independent and descriptive. Use factories for PHP test data and Playwright fixtures for authentication, owned test records, and cleanup. Never rely on records left by another test or log credentials.
+- Database tests must use the configured PostgreSQL connection with testing/driver guards and transaction rollback. Do not introduce SQLite, destructive database resets, or migrations as part of test execution.
+- Playwright mutations must remain limited to the approved local test environment and records owned by the run. Preserve existing business data and revoke only tokens owned by the test setup.
+- Verify changed behavior with focused PHPUnit tests inside Docker first. Run the relevant Playwright subset when the change affects an externally observable workflow and the required services are available; do not automatically run the full real-API suite after every edit.
+- Do not run PHP database tests and Playwright API tests concurrently against the same database. Use broader regression runs when warranted by the scope of the change.
+- Report actual passed, failed, and unexecuted checks separately. Known defects, including the deferred bigint identifier issue, must remain visible; do not weaken assertions, remove tests, or add skips merely to obtain a green suite.
+- This strategy guides new and changed tests. It does not authorize bulk relocation or removal of existing tests without a separate request.
