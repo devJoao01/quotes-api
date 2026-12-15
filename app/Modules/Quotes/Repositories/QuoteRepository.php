@@ -32,7 +32,15 @@ class QuoteRepository implements QuoteRepositoryContract
         $version = $quote->versions()->create($versionData);
         $version->items()->createMany($items);
 
+        return $this->loadDetails($quote);
+    }
+
+    public function loadDetails(Quote $quote): Quote
+    {
         return $quote->load([
+            'versions' => function (HasMany $versions): void {
+                $versions->orderBy('version_number')->orderBy('id');
+            },
             'versions.items' => function (HasMany $items): void {
                 $items->orderBy('position')->orderBy('id');
             },

@@ -12,3 +12,8 @@ Route::get('quotes', [QuoteController::class, 'index'])
 Route::post('quotes', [QuoteController::class, 'store'])
     ->middleware('auth:sanctum')
     ->name('quotes.store');
+
+Route::get('quotes/{quote}', [QuoteController::class, 'show'])
+    ->middleware('auth:sanctum')
+    ->whereNumber('quote')
+    ->name('quotes.show');

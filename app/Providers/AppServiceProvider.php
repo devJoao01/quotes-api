@@ -3,7 +3,9 @@
 namespace App\Providers;
 
 use App\Modules\Clients\Models\Client;
+use App\Modules\Quotes\Models\Quote;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,17 +20,19 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Route::bind('client', function (string $value): Client {
-            $identifier = filter_var(ltrim($value, '0'), FILTER_VALIDATE_INT, [
-                'options' => ['min_range' => 1, 'max_range' => PHP_INT_MAX],
-            ]);
+        foreach (['client' => Client::class, 'quote' => Quote::class] as $parameter => $model) {
+            Route::bind($parameter, function (string $value) use ($model): Model {
+                $identifier = filter_var(ltrim($value, '0'), FILTER_VALIDATE_INT, [
+                    'options' => ['min_range' => 1, 'max_range' => PHP_INT_MAX],
+                ]);
 
-            if ($identifier === false) {
-                throw (new ModelNotFoundException)->setModel(Client::class, [$value]);
-            }
+                if ($identifier === false) {
+                    throw (new ModelNotFoundException)->setModel($model, [$value]);
+                }
 
-            return Client::query()->findOrFail($identifier);
-        });
+                return $model::query()->findOrFail($identifier);
+            });
+        }
 
         RateLimiter::for('login', function (Request $request): Limit {
             return Limit::perMinute(5)

@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Quotes\Http\Requests\IndexQuoteRequest;
 use App\Modules\Quotes\Http\Requests\StoreQuoteRequest;
 use App\Modules\Quotes\Http\Resources\QuoteResource;
+use App\Modules\Quotes\Models\Quote;
 use App\Modules\Quotes\Services\QuoteService;
 use Illuminate\Http\JsonResponse;
 
@@ -33,5 +34,14 @@ class QuoteController extends Controller
             ->additional(['message' => __('quotes.created')])
             ->response()
             ->setStatusCode(201);
+    }
+
+    public function show(Quote $quote): JsonResponse
+    {
+        $quote = $this->quoteService->show($quote);
+
+        return QuoteResource::make($quote)
+            ->additional(['message' => __('quotes.retrieved')])
+            ->response();
     }
 }

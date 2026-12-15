@@ -15,6 +15,8 @@ interface QuoteRepositoryContract
     /** @return LengthAwarePaginator<int, Quote> */
     public function paginate(int $perPage, int $page, ?string $query = null): LengthAwarePaginator;
 
+    public function loadDetails(Quote $quote): Quote;
+
     /**
      * @param  array{client_id: int, number: string, work_status: string}  $data
      * @param  array{version_number: int, status: string, client_snapshot: array{name: string, document: string|null, email: string|null, phone: string|null, address: string|null}, service_address: string, description: string, total_cents: int, payment_terms: string|null}  $versionData

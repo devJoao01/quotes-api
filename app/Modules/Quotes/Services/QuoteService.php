@@ -31,6 +31,11 @@ class QuoteService
         );
     }
 
+    public function show(Quote $quote): Quote
+    {
+        return $this->quoteRepository->loadDetails($quote);
+    }
+
     /**
      * @param  array{client_id: int|string, service_address: string, description: string, total_cents: int|string, payment_terms?: string|null, items?: list<array{description: string}>}  $data
      */
