@@ -7,6 +7,7 @@ namespace App\Modules\Quotes\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Quotes\Http\Requests\ApprovalQuoteRequest;
 use App\Modules\Quotes\Http\Requests\IndexQuoteRequest;
+use App\Modules\Quotes\Http\Requests\SendQuoteRequest;
 use App\Modules\Quotes\Http\Requests\StoreQuoteRequest;
 use App\Modules\Quotes\Http\Requests\UpdateQuoteRequest;
 use App\Modules\Quotes\Http\Resources\QuoteResource;
@@ -59,10 +60,10 @@ class QuoteController extends Controller
         return $this->quoteService->pdf($quote)->download('orcamento-'.$quote->id.'.pdf');
     }
 
-    public function send(Quote $quote): JsonResponse
+    public function send(SendQuoteRequest $request, Quote $quote): JsonResponse
     {
         return response()->json([
-            'data' => $this->quoteService->send($quote),
+            'data' => $this->quoteService->send($quote, $request->boolean('send_whatsapp')),
             'message' => __('quotes.sent'),
         ]);
     }

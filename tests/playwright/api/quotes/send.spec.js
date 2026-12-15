@@ -8,6 +8,7 @@ test.describe('Link assinado de orçamento', { tag: ['@api', '@quotes'] }, () =>
         const send = await authenticatedRequest.post(`${path}/send`);
         expect(send.status()).toBe(200);
         const sent = await send.json();
+        expect(sent.data.whatsapp_queued).toBe(false);
         const link = new URL(sent.data.approval_url);
         expect(link.searchParams.has('signature')).toBe(true);
         expect(link.searchParams.get('version')).toBe(String(approvalQuote.versions[0].id));
@@ -52,5 +53,71 @@ test.describe('Link assinado de orçamento', { tag: ['@api', '@quotes'] }, () =>
         const read = await authenticatedRequest.get(path);
         expect(read.status()).toBe(200);
         expect((await read.json()).data).toEqual(approvalQuote);
+    });
+
+    test('permite optar pelo envio manual sem autorização de WhatsApp', async ({ authenticatedRequest, approvalQuote }) => {
+        const path = `/api/v1/quotes/${approvalQuote.id}`;
+        const response = await authenticatedRequest.post(`${path}/send`, {
+            data: { send_whatsapp: false, whatsapp_opt_in: false },
+        });
+
+        expect(response.status()).toBe(200);
+        expect((await response.json()).data).toMatchObject({
+            approval_url: expect.any(String), whatsapp_queued: false,
+        });
+        const read = await authenticatedRequest.get(path);
+        expect(read.status()).toBe(200);
+        expect((await read.json()).data.versions[0]).toMatchObject({
+            id: approvalQuote.versions[0].id, status: 'sent',
+            client_snapshot: approvalQuote.versions[0].client_snapshot,
+            total_cents: approvalQuote.versions[0].total_cents,
+        });
+    });
+
+    test('exige autorização de contato e preserva o rascunho', async ({ authenticatedRequest, approvalQuote }) => {
+        const path = `/api/v1/quotes/${approvalQuote.id}`;
+        const response = await authenticatedRequest.post(`${path}/send`, {
+            data: { send_whatsapp: true },
+        });
+
+        expect(response.status()).toBe(422);
+        const body = await response.json();
+        expect(body.errors.whatsapp_opt_in).toEqual(expect.arrayContaining([expect.any(String)]));
+        expect(body).not.toHaveProperty('data.approval_url');
+        const read = await authenticatedRequest.get(path);
+        expect(read.status()).toBe(200);
+        expect((await read.json()).data).toEqual(approvalQuote);
+    });
+
+    test('com integração desativada mantém o rascunho e permite envio manual posterior', async ({ authenticatedRequest, approvalQuote }) => {
+        const path = `/api/v1/quotes/${approvalQuote.id}`;
+
+        await test.step('rejeitar o disparo sem publicar o orçamento', async () => {
+            const response = await authenticatedRequest.post(`${path}/send`, {
+                data: { send_whatsapp: true, whatsapp_opt_in: true },
+            });
+            expect(response.status()).toBe(422);
+            const body = await response.json();
+            expect(body.errors.send_whatsapp).toEqual([
+                'O envio de orçamentos por WhatsApp ainda não está habilitado.',
+            ]);
+            expect(body).not.toHaveProperty('data.approval_url');
+            const read = await authenticatedRequest.get(path);
+            expect(read.status()).toBe(200);
+            expect((await read.json()).data).toEqual(approvalQuote);
+        });
+
+        await test.step('gerar o link manualmente após a tentativa bloqueada', async () => {
+            const response = await authenticatedRequest.post(`${path}/send`, {
+                data: { send_whatsapp: false },
+            });
+            expect(response.status()).toBe(200);
+            expect((await response.json()).data).toMatchObject({
+                approval_url: expect.any(String), whatsapp_queued: false,
+            });
+            const read = await authenticatedRequest.get(path);
+            expect(read.status()).toBe(200);
+            expect((await read.json()).data.versions[0].status).toBe('sent');
+        });
     });
 });
