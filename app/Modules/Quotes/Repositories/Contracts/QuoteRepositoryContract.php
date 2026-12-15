@@ -24,6 +24,10 @@ interface QuoteRepositoryContract
 
     public function latestVersionWithItems(Quote $quote): ?QuoteVersion;
 
+    public function markAsSent(Quote $quote, QuoteVersion $version): void;
+
+    public function findSentVersionWithItems(Quote $quote, int $versionId): ?QuoteVersion;
+
     public function loadDeletionDetails(Quote $quote): Quote;
 
     public function delete(Quote $quote): void;

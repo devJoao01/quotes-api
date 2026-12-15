@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Modules\Quotes\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Quotes\Http\Requests\ApprovalQuoteRequest;
 use App\Modules\Quotes\Http\Requests\IndexQuoteRequest;
 use App\Modules\Quotes\Http\Requests\StoreQuoteRequest;
 use App\Modules\Quotes\Http\Requests\UpdateQuoteRequest;
 use App\Modules\Quotes\Http\Resources\QuoteResource;
+use App\Modules\Quotes\Http\Resources\QuoteVersionResource;
 use App\Modules\Quotes\Models\Quote;
 use App\Modules\Quotes\Services\QuoteService;
 use Illuminate\Http\JsonResponse;
@@ -55,6 +57,20 @@ class QuoteController extends Controller
     public function pdf(Quote $quote): Response
     {
         return $this->quoteService->pdf($quote)->download('orcamento-'.$quote->id.'.pdf');
+    }
+
+    public function send(Quote $quote): JsonResponse
+    {
+        return response()->json([
+            'data' => $this->quoteService->send($quote),
+            'message' => __('quotes.sent'),
+        ]);
+    }
+
+    public function approval(ApprovalQuoteRequest $request, Quote $quote): JsonResponse
+    {
+        return QuoteVersionResource::make($this->quoteService->approval($quote, (int) $request->validated('version')))
+            ->additional(['message' => __('quotes.retrieved')])->response();
     }
 
     public function show(Quote $quote): JsonResponse

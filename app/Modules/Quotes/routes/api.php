@@ -32,3 +32,9 @@ Route::get('quotes/{quote}/pdf', [QuoteController::class, 'pdf'])
     ->middleware('auth:sanctum')
     ->whereNumber('quote')
     ->name('quotes.pdf');
+
+Route::post('quotes/{quote}/send', [QuoteController::class, 'send'])
+    ->middleware('auth:sanctum')->whereNumber('quote')->name('quotes.send');
+
+Route::get('quotes/{quote}/approval', [QuoteController::class, 'approval'])
+    ->middleware(['signed', 'throttle:60,1'])->whereNumber('quote')->name('quotes.approval');

@@ -32,6 +32,22 @@ class QuoteRepository implements QuoteRepositoryContract
         return $quote;
     }
 
+    public function markAsSent(Quote $quote, QuoteVersion $version): void
+    {
+        $version->update(['status' => 'sent', 'sent_at' => now()]);
+        $quote->touch();
+    }
+
+    public function findSentVersionWithItems(Quote $quote, int $versionId): ?QuoteVersion
+    {
+        $quote->loadExists('cancellation');
+
+        return $quote->versions()->whereKey($versionId)->where('status', 'sent')
+            ->with(['items' => function (HasMany $items): void {
+                $items->orderBy('position')->orderBy('id');
+            }])->first();
+    }
+
     public function latestVersionWithItems(Quote $quote): ?QuoteVersion
     {
         return $quote->versions()->with(['items' => function (HasMany $items): void {

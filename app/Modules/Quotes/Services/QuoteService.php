@@ -6,12 +6,15 @@ namespace App\Modules\Quotes\Services;
 
 use App\Modules\Clients\Repositories\Contracts\ClientRepositoryContract;
 use App\Modules\Quotes\Models\Quote;
+use App\Modules\Quotes\Models\QuoteVersion;
 use App\Modules\Quotes\Repositories\Contracts\QuoteRepositoryContract;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as PdfDocument;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -38,6 +41,45 @@ class QuoteService
     public function show(Quote $quote): Quote
     {
         return $this->quoteRepository->loadDetails($quote);
+    }
+
+    /** @return array{approval_url: string, expires_at: string} */
+    public function send(Quote $quote): array
+    {
+        return DB::transaction(function () use ($quote): array {
+            $quote = $this->quoteRepository->lockForUpdate($quote);
+            $version = $this->quoteRepository->latestVersionForUpdate($quote);
+
+            if ($quote->work_status !== 'open' || $quote->approved_version_id !== null
+                || $quote->completed_at !== null || $quote->cancellation_exists
+                || $version === null || $version->status !== 'draft'
+                || $version->sent_at !== null || $version->approved_at !== null
+                || $version->approval_token_hash !== null || $version->fiscal_invoices_exists) {
+                throw ValidationException::withMessages(['quote' => __('quotes.not_sendable')]);
+            }
+
+            $expiresAt = now()->addMinutes((int) config('quotes.approval_link_ttl_minutes'));
+            $this->quoteRepository->markAsSent($quote, $version);
+
+            return [
+                'approval_url' => URL::temporarySignedRoute('quotes.approval', $expiresAt, [
+                    'quote' => $quote->getKey(), 'version' => $version->getKey(),
+                ]),
+                'expires_at' => $expiresAt->toIso8601String(),
+            ];
+        });
+    }
+
+    public function approval(Quote $quote, int $versionId): QuoteVersion
+    {
+        $version = $this->quoteRepository->findSentVersionWithItems($quote, $versionId);
+
+        if ($quote->work_status !== 'open' || $quote->approved_version_id !== null
+            || $quote->completed_at !== null || $quote->cancellation_exists || $version === null) {
+            throw (new ModelNotFoundException)->setModel(Quote::class, [$quote->getKey()]);
+        }
+
+        return $version;
     }
 
     public function pdf(Quote $quote): PdfDocument

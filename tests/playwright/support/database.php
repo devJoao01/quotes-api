@@ -37,6 +37,7 @@ $result = match ($input['operation'] ?? null) {
     'provision-user' => provisionUser($input),
     'cleanup-user' => cleanupUser($input),
     'cleanup-quotes' => cleanupQuotes($input),
+    'cleanup-approval-quote' => cleanupApprovalQuote($input),
     'inventory' => inventory(),
     default => throw new InvalidArgumentException('Unsupported test database operation.'),
 };
@@ -148,6 +149,57 @@ function cleanupQuotes(array $input): array
         $deleted = Quote::query()->whereIn('id', $quoteIds)->delete();
 
         return ['quotes_deleted' => $deleted];
+    });
+}
+
+/**
+ * @param  array<string, mixed>  $input
+ * @return array{deleted: bool}
+ */
+function cleanupApprovalQuote(array $input): array
+{
+    $identity = $input['client'] ?? [];
+    $quoteIdentity = $input['quote'] ?? [];
+    if (! is_array($identity) || ! is_array($quoteIdentity)
+        || ! is_int($identity['id'] ?? null) || ! is_string($identity['name'] ?? null)
+        || ! str_starts_with($identity['name'], 'E2E Quote ')
+        || ! Str::isUuid(substr($identity['name'], strlen('E2E Quote ')))
+        || ! is_int($quoteIdentity['id'] ?? null) || ! is_int($quoteIdentity['version_id'] ?? null)
+        || ! is_string($quoteIdentity['created_at'] ?? null)
+        || ! is_string($quoteIdentity['version_created_at'] ?? null)) {
+        throw new InvalidArgumentException('Exact owned approval-test identities are required.');
+    }
+
+    return DB::transaction(function () use ($identity, $quoteIdentity): array {
+        $client = Client::query()->lockForUpdate()->findOrFail($identity['id']);
+        if ($client->name !== $identity['name'] || $client->document !== ($identity['document'] ?? null)
+            || $client->created_at->toIso8601String() !== ($identity['created_at'] ?? null)) {
+            throw new LogicException('Refusing to clean an unowned approval-test client.');
+        }
+
+        $quote = $client->quotes()->withExists(['materials', 'receipts', 'expenses', 'cancellation'])
+            ->lockForUpdate()->findOrFail($quoteIdentity['id']);
+        $versions = $quote->versions()->withExists('fiscalInvoices')->lockForUpdate()->get();
+        $version = $versions->first();
+        if ($quote->created_at->toIso8601String() !== $quoteIdentity['created_at']
+            || $quote->work_status !== 'open' || $quote->approved_version_id !== null
+            || $quote->completed_at !== null || $quote->materials_exists || $quote->receipts_exists
+            || $quote->expenses_exists || $quote->cancellation_exists || $versions->count() !== 1
+            || $version->id !== $quoteIdentity['version_id'] || $version->version_number !== 1
+            || $version->created_at->toIso8601String() !== $quoteIdentity['version_created_at']
+            || ! in_array($version->status, ['draft', 'sent'], true)
+            || ($version->status === 'draft' && $version->sent_at !== null)
+            || ($version->status === 'sent' && $version->sent_at === null)
+            || $version->approval_token_hash !== null || $version->approved_at !== null
+            || $version->client_feedback !== null || $version->fiscal_invoices_exists) {
+            throw new LogicException('Refusing to clean outside the owned approval-link workflow.');
+        }
+
+        $version->items()->delete();
+        $version->delete();
+        $quote->delete();
+
+        return ['deleted' => true];
     });
 }
 
