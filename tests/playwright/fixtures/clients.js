@@ -56,6 +56,7 @@ export const test = base.extend({
             extraHTTPHeaders: requestHeaders(extraHTTPHeaders),
             storageState: { cookies: [], origins: [] },
             httpCredentials: undefined,
+            maxRedirects: 0,
         });
         let ownsToken = false;
 
@@ -105,6 +106,23 @@ export const test = base.extend({
         await use(auth ? httpCredentials : undefined);
     },
 
+    request: async ({ playwright, baseURL, extraHTTPHeaders, storageState, httpCredentials }, use) => {
+        assertLocalEnvironment(baseURL);
+        const context = await playwright.request.newContext({
+            baseURL,
+            extraHTTPHeaders,
+            storageState,
+            httpCredentials,
+            maxRedirects: 0,
+        });
+
+        try {
+            await use(context);
+        } finally {
+            await context.dispose();
+        }
+    },
+
     authenticatedRequest: async ({ request, auth, playwright, baseURL, extraHTTPHeaders, apiToken }, use) => {
         if (auth) {
             await use(request);
@@ -116,6 +134,7 @@ export const test = base.extend({
             extraHTTPHeaders: requestHeaders(extraHTTPHeaders, apiToken),
             storageState: { cookies: [], origins: [] },
             httpCredentials: undefined,
+            maxRedirects: 0,
         });
 
         try {
