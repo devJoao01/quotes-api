@@ -139,6 +139,49 @@ class ClientHttpContractTest extends TestCase
         $this->assertNotSame('Cliente não encontrado.', $response->json('message'));
     }
 
+    public function test_out_of_range_identifiers_are_rejected_before_querying_clients(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            foreach (['0', '000', '9223372036854775808', '0009223372036854775808', str_repeat('9', 100)] as $id) {
+                foreach (['GET', 'PATCH', 'DELETE'] as $method) {
+                    $this->json($method, '/api/v1/clients/'.$id)
+                        ->assertNotFound()
+                        ->assertExactJson(['message' => 'Cliente não encontrado.']);
+                }
+
+                $this->getJson('/api/v1/clients/'.$id.'/quotes')
+                    ->assertNotFound()
+                    ->assertExactJson(['message' => 'Cliente não encontrado.']);
+            }
+
+            $clientQueries = array_filter(DB::getQueryLog(), static fn (array $query): bool => str_contains($query['query'], 'from "clients"'));
+            $this->assertCount(0, $clientQueries);
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+    }
+
+    public function test_the_full_bigint_limit_and_leading_zeros_remain_valid(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $client = Client::factory()->create(['id' => PHP_INT_MAX]);
+
+        foreach ([(string) $client->id, '000'.$client->id] as $id) {
+            $this->getJson('/api/v1/clients/'.$id)
+                ->assertOk()
+                ->assertJsonPath('data.id', PHP_INT_MAX);
+
+            $this->getJson('/api/v1/clients/'.$id.'/quotes')
+                ->assertOk()
+                ->assertJsonPath('data', []);
+        }
+    }
+
     public function test_a_plain_404_is_not_reported_as_a_missing_client(): void
     {
         Route::get('api/v1/__contract/plain-404', function (): never {
