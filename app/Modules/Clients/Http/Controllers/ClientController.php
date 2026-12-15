@@ -41,8 +41,6 @@ class ClientController extends Controller
 
     public function show(Client $client): JsonResponse
     {
-        $client = $this->clientService->show($client->getKey());
-
         return ClientResource::make($client)
             ->additional(['message' => __('clients.retrieved')])
             ->response();

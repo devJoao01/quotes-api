@@ -22,7 +22,8 @@ class ClientRepository implements ClientRepositoryContract
 
         if ($search !== null && $search !== '') {
             $searchPattern = $this->searchPattern($search);
-            $documentSearchPattern = $this->searchPattern(BrazilianDocument::normalize($search) ?? $search);
+            $normalizedDocumentSearch = BrazilianDocument::normalize($search) ?? $search;
+            $documentSearchPattern = $this->searchPattern($normalizedDocumentSearch);
 
             $query->where(function (Builder $searchQuery) use ($searchPattern, $documentSearchPattern): void {
                 $searchQuery->whereLike('name', $searchPattern)
@@ -91,6 +92,8 @@ class ClientRepository implements ClientRepositoryContract
 
     private function searchPattern(string $search): string
     {
-        return '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
+        $escapedSearch = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
+
+        return '%'.$escapedSearch.'%';
     }
 }

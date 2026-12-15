@@ -62,6 +62,30 @@ class ShowClientTest extends TestCase
         $this->assertDatabaseHas('personal_access_tokens', ['id' => $token->accessToken->id]);
     }
 
+    public function test_show_loads_the_client_only_once_through_route_model_binding(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $client = Client::factory()->create()->refresh();
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $this->assertClientResponse($this->getJson('/api/v1/clients/'.$client->id), $client);
+
+            $clientQueries = array_filter(
+                DB::getQueryLog(),
+                static fn (array $query): bool => str_starts_with(strtolower($query['query']), 'select')
+                    && str_contains($query['query'], 'from "clients"'),
+            );
+
+            $this->assertCount(1, $clientQueries);
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+    }
+
     public function test_optional_fields_are_returned_as_null(): void
     {
         Sanctum::actingAs(User::factory()->create());

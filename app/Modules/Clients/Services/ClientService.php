@@ -41,11 +41,6 @@ class ClientService
         );
     }
 
-    public function show(int $id): Client
-    {
-        return $this->clientRepository->findByIdOrFail($id);
-    }
-
     /**
      * @param  array{name?: string, document?: string|null, email?: string|null, phone?: string|null, address?: string|null}  $data
      */
