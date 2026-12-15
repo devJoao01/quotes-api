@@ -8,8 +8,10 @@ use App\Modules\Clients\Repositories\Contracts\ClientRepositoryContract;
 use App\Modules\Quotes\Models\Quote;
 use App\Modules\Quotes\Repositories\Contracts\QuoteRepositoryContract;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class QuoteService
 {
@@ -36,6 +38,30 @@ class QuoteService
         return $this->quoteRepository->loadDetails($quote);
     }
 
+    /** @param array<string, mixed> $data */
+    public function update(Quote $quote, array $data): Quote
+    {
+        return DB::transaction(function () use ($quote, $data): Quote {
+            $quote = $this->quoteRepository->lockForUpdate($quote);
+            $version = $this->quoteRepository->latestVersionForUpdate($quote);
+
+            if ($quote->work_status !== 'open' || $quote->approved_version_id !== null
+                || $quote->completed_at !== null || $quote->cancellation_exists
+                || $version === null || $version->status !== 'draft'
+                || $version->sent_at !== null || $version->approved_at !== null
+                || $version->approval_token_hash !== null || $version->fiscal_invoices_exists) {
+                throw ValidationException::withMessages(['quote' => __('quotes.not_editable')]);
+            }
+
+            return $this->quoteRepository->updateDraft(
+                $quote,
+                $version,
+                Arr::only($data, ['service_address', 'description', 'total_cents', 'payment_terms']),
+                array_key_exists('items', $data) ? $this->prepareItems($data['items']) : null,
+            );
+        });
+    }
+
     /**
      * @param  array{client_id: int|string, service_address: string, description: string, total_cents: int|string, payment_terms?: string|null, items?: list<array{description: string}>}  $data
      */
@@ -43,11 +69,6 @@ class QuoteService
     {
         return DB::transaction(function () use ($data): Quote {
             $client = $this->clientRepository->findByIdForUpdateOrFail((int) $data['client_id']);
-            $items = [];
-
-            foreach ($data['items'] ?? [] as $position => $item) {
-                $items[] = ['description' => $item['description'], 'position' => $position];
-            }
 
             return $this->quoteRepository->create(
                 ['client_id' => $client->getKey(), 'number' => 'QUO-'.Str::ulid(), 'work_status' => 'open'],
@@ -60,8 +81,23 @@ class QuoteService
                     'total_cents' => (int) $data['total_cents'],
                     'payment_terms' => $data['payment_terms'] ?? null,
                 ],
-                $items,
+                $this->prepareItems($data['items'] ?? []),
             );
         });
+    }
+
+    /**
+     * @param  list<array{description: string}>  $items
+     * @return list<array{description: string, position: int}>
+     */
+    private function prepareItems(array $items): array
+    {
+        $prepared = [];
+
+        foreach ($items as $position => $item) {
+            $prepared[] = ['description' => $item['description'], 'position' => $position];
+        }
+
+        return $prepared;
     }
 }

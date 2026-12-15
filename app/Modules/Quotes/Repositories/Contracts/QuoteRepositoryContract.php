@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Quotes\Repositories\Contracts;
 
 use App\Modules\Quotes\Models\Quote;
+use App\Modules\Quotes\Models\QuoteVersion;
 use App\Modules\Quotes\Repositories\QuoteRepository;
 use Illuminate\Container\Attributes\Bind;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -16,6 +17,16 @@ interface QuoteRepositoryContract
     public function paginate(int $perPage, int $page, ?string $query = null): LengthAwarePaginator;
 
     public function loadDetails(Quote $quote): Quote;
+
+    public function lockForUpdate(Quote $quote): Quote;
+
+    public function latestVersionForUpdate(Quote $quote): ?QuoteVersion;
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  list<array{description: string, position: int}>|null  $items
+     */
+    public function updateDraft(Quote $quote, QuoteVersion $version, array $data, ?array $items): Quote;
 
     /**
      * @param  array{client_id: int, number: string, work_status: string}  $data

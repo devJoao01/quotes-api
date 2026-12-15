@@ -17,3 +17,8 @@ Route::get('quotes/{quote}', [QuoteController::class, 'show'])
     ->middleware('auth:sanctum')
     ->whereNumber('quote')
     ->name('quotes.show');
+
+Route::patch('quotes/{quote}', [QuoteController::class, 'update'])
+    ->middleware('auth:sanctum')
+    ->whereNumber('quote')
+    ->name('quotes.update');

@@ -5,12 +5,46 @@ declare(strict_types=1);
 namespace App\Modules\Quotes\Repositories;
 
 use App\Modules\Quotes\Models\Quote;
+use App\Modules\Quotes\Models\QuoteVersion;
 use App\Modules\Quotes\Repositories\Contracts\QuoteRepositoryContract;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class QuoteRepository implements QuoteRepositoryContract
 {
+    public function lockForUpdate(Quote $quote): Quote
+    {
+        return $quote->refreshForUpdate()->loadExists('cancellation');
+    }
+
+    public function latestVersionForUpdate(Quote $quote): ?QuoteVersion
+    {
+        return $quote->versions()->withExists('fiscalInvoices')
+            ->orderByDesc('version_number')->lockForUpdate()->first();
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  list<array{description: string, position: int}>|null  $items
+     */
+    public function updateDraft(Quote $quote, QuoteVersion $version, array $data, ?array $items): Quote
+    {
+        if ($data === [] && $items === null) {
+            return $this->loadDetails($quote);
+        }
+
+        $version->fill($data)->touch();
+
+        if ($items !== null) {
+            $version->items()->delete();
+            $version->items()->createMany($items);
+        }
+
+        $quote->touch();
+
+        return $this->loadDetails($quote);
+    }
+
     /** @return LengthAwarePaginator<int, Quote> */
     public function paginate(int $perPage, int $page, ?string $query = null): LengthAwarePaginator
     {
