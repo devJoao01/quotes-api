@@ -6,6 +6,7 @@ namespace App\Modules\Quotes\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Quotes\Http\Requests\ApprovalQuoteRequest;
+use App\Modules\Quotes\Http\Requests\DecideQuoteRequest;
 use App\Modules\Quotes\Http\Requests\IndexQuoteRequest;
 use App\Modules\Quotes\Http\Requests\SendQuoteRequest;
 use App\Modules\Quotes\Http\Requests\StoreQuoteRequest;
@@ -72,6 +73,12 @@ class QuoteController extends Controller
     {
         return QuoteVersionResource::make($this->quoteService->approval($quote, (int) $request->validated('version')))
             ->additional(['message' => __('quotes.retrieved')])->response();
+    }
+
+    public function decide(DecideQuoteRequest $request, Quote $quote): JsonResponse
+    {
+        return QuoteVersionResource::make($this->quoteService->decide($quote, $request->validated()))
+            ->additional(['message' => __('quotes.decision_recorded')])->response();
     }
 
     public function show(Quote $quote): JsonResponse

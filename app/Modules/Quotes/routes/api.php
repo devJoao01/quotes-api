@@ -38,3 +38,6 @@ Route::post('quotes/{quote}/send', [QuoteController::class, 'send'])
 
 Route::get('quotes/{quote}/approval', [QuoteController::class, 'approval'])
     ->middleware(['signed', 'throttle:60,1'])->whereNumber('quote')->name('quotes.approval');
+
+Route::post('quotes/{quote}/approval', [QuoteController::class, 'decide'])
+    ->middleware(['signed', 'throttle:60,1'])->whereNumber('quote')->name('quotes.decision');

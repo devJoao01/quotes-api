@@ -28,6 +28,8 @@ interface QuoteRepositoryContract
 
     public function findSentVersionWithItems(Quote $quote, int $versionId): ?QuoteVersion;
 
+    public function recordDecision(Quote $quote, QuoteVersion $version, string $decision, ?string $feedback): QuoteVersion;
+
     public function loadDeletionDetails(Quote $quote): Quote;
 
     public function delete(Quote $quote): void;

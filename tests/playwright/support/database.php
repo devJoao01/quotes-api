@@ -54,11 +54,16 @@ function provisionUser(array $input): array
         throw new InvalidArgumentException('A unique test run UUID is required.');
     }
 
-    return DB::transaction(function () use ($runId): array {
+    $password = $input['password'] ?? Str::random(64);
+    if (! is_string($password) || strlen($password) < 32 || strlen($password) > 255) {
+        throw new InvalidArgumentException('A strong temporary test password is required.');
+    }
+
+    return DB::transaction(function () use ($runId, $password): array {
         $user = User::query()->create([
             'name' => 'E2E Playwright '.$runId,
             'email' => 'playwright-'.$runId.'@example.test',
-            'password' => Str::random(64),
+            'password' => $password,
         ]);
 
         return [
@@ -170,7 +175,7 @@ function cleanupApprovalQuote(array $input): array
         throw new InvalidArgumentException('Exact owned approval-test identities are required.');
     }
 
-    return DB::transaction(function () use ($identity, $quoteIdentity): array {
+    return DB::transaction(function () use ($identity, $quoteIdentity, $input): array {
         $client = Client::query()->lockForUpdate()->findOrFail($identity['id']);
         if ($client->name !== $identity['name'] || $client->document !== ($identity['document'] ?? null)
             || $client->created_at->toIso8601String() !== ($identity['created_at'] ?? null)) {
@@ -181,18 +186,27 @@ function cleanupApprovalQuote(array $input): array
             ->lockForUpdate()->findOrFail($quoteIdentity['id']);
         $versions = $quote->versions()->withExists('fiscalInvoices')->lockForUpdate()->get();
         $version = $versions->first();
+        $allowDecision = ($input['allowDecision'] ?? false) === true;
+        $approved = $allowDecision && $versions->count() === 1 && $version->status === 'approved'
+            && $quote->approved_version_id === $version->id && $version->approved_at !== null;
         if ($quote->created_at->toIso8601String() !== $quoteIdentity['created_at']
-            || $quote->work_status !== 'open' || $quote->approved_version_id !== null
+            || $quote->work_status !== 'open' || ($quote->approved_version_id !== null && ! $approved)
             || $quote->completed_at !== null || $quote->materials_exists || $quote->receipts_exists
             || $quote->expenses_exists || $quote->cancellation_exists || $versions->count() !== 1
             || $version->id !== $quoteIdentity['version_id'] || $version->version_number !== 1
             || $version->created_at->toIso8601String() !== $quoteIdentity['version_created_at']
-            || ! in_array($version->status, ['draft', 'sent'], true)
+            || ! in_array($version->status, $allowDecision ? ['draft', 'sent', 'approved', 'rejected'] : ['draft', 'sent'], true)
             || ($version->status === 'draft' && $version->sent_at !== null)
-            || ($version->status === 'sent' && $version->sent_at === null)
-            || $version->approval_token_hash !== null || $version->approved_at !== null
-            || $version->client_feedback !== null || $version->fiscal_invoices_exists) {
+            || ($version->status !== 'draft' && $version->sent_at === null)
+            || ($version->status === 'approved' && ! $approved)
+            || $version->approval_token_hash !== null || ($version->approved_at !== null && ! $approved)
+            || ($version->client_feedback !== null && (! $allowDecision || ! in_array($version->status, ['approved', 'rejected'], true)))
+            || $version->fiscal_invoices_exists) {
             throw new LogicException('Refusing to clean outside the owned approval-link workflow.');
+        }
+
+        if ($approved) {
+            $quote->update(['approved_version_id' => null]);
         }
 
         $version->items()->delete();

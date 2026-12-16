@@ -8,6 +8,8 @@ return [
     'updated' => 'Orçamento atualizado com sucesso.',
     'deleted' => 'Orçamento excluído com sucesso.',
     'sent' => 'Link de aprovação gerado com sucesso. Envie o link ao cliente.',
+    'decision_recorded' => 'Resposta ao orçamento registrada com sucesso.',
+    'not_decidable' => 'Apenas a versão mais recente enviada de um orçamento aberto e sem decisão pode receber uma resposta.',
     'not_sendable' => 'Apenas o rascunho de um orçamento aberto e não aprovado pode ser enviado.',
     'whatsapp_disabled' => 'O envio de orçamentos por WhatsApp ainda não está habilitado.',
     'whatsapp_public_link_required' => 'Configure um endereço HTTPS público antes de enviar o link pelo WhatsApp.',

@@ -120,6 +120,25 @@ class QuoteService
         return $version;
     }
 
+    /** @param array{version: int|string, decision: string, feedback?: string|null} $data */
+    public function decide(Quote $quote, array $data): QuoteVersion
+    {
+        return DB::transaction(function () use ($quote, $data): QuoteVersion {
+            $quote = $this->quoteRepository->lockForUpdate($quote);
+            $version = $this->quoteRepository->latestVersionForUpdate($quote);
+
+            if ($quote->work_status !== 'open' || $quote->approved_version_id !== null
+                || $quote->completed_at !== null || $quote->cancellation_exists
+                || $version === null || $version->getKey() !== (int) $data['version']
+                || $version->status !== 'sent' || $version->sent_at === null
+                || $version->approved_at !== null || $version->fiscal_invoices_exists) {
+                throw ValidationException::withMessages(['quote' => __('quotes.not_decidable')]);
+            }
+
+            return $this->quoteRepository->recordDecision($quote, $version, $data['decision'], $data['feedback'] ?? null);
+        });
+    }
+
     public function pdf(Quote $quote): PdfDocument
     {
         $version = $this->quoteRepository->latestVersionWithItems($quote);

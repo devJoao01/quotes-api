@@ -3,7 +3,9 @@ import { test as base, expect } from './clients.js';
 import { testDatabase } from '../support/database.js';
 
 export const test = base.extend({
-    approvalQuote: async ({ authenticatedRequest, quoteClient, baseURL }, use) => {
+    allowQuoteDecision: [false, { option: true }],
+
+    approvalQuote: async ({ authenticatedRequest, quoteClient, baseURL, allowQuoteDecision }, use) => {
         const creation = await authenticatedRequest.post('/api/v1/quotes', {
             data: {
                 client_id: quoteClient.id, service_address: 'Local do serviço',
@@ -28,6 +30,7 @@ export const test = base.extend({
                     document: quoteClient.document, created_at: quoteClient.created_at,
                 },
                 quote: identity,
+                allowDecision: allowQuoteDecision,
             }, baseURL);
         }
     },

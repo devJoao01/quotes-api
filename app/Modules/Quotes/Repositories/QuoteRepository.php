@@ -48,6 +48,20 @@ class QuoteRepository implements QuoteRepositoryContract
             }])->first();
     }
 
+    public function recordDecision(Quote $quote, QuoteVersion $version, string $decision, ?string $feedback): QuoteVersion
+    {
+        $version->update([
+            'status' => $decision,
+            'client_feedback' => $feedback,
+            'approved_at' => $decision === 'approved' ? now() : null,
+        ]);
+        $quote->fill(['approved_version_id' => $decision === 'approved' ? $version->getKey() : null])->touch();
+
+        return $version->load(['items' => function (HasMany $items): void {
+            $items->orderBy('position')->orderBy('id');
+        }]);
+    }
+
     public function latestVersionWithItems(Quote $quote): ?QuoteVersion
     {
         return $quote->versions()->with(['items' => function (HasMany $items): void {
