@@ -65,26 +65,32 @@ class QuoteService
             $expiresAt = now()->addMinutes((int) config('quotes.approval_link_ttl_minutes'));
             $parameters = ['quote' => $quote->getKey(), 'version' => $version->getKey()];
             $approvalUrl = URL::temporarySignedRoute('quotes.approval', $expiresAt, $parameters);
+            $pdfUrl = URL::temporarySignedRoute('quotes.shared-pdf', $expiresAt, $parameters);
 
             $this->quoteRepository->markAsSent($quote, $version);
 
             if ($sendWhatsApp) {
-                $this->queueWhatsApp($quote, $version, $approvalUrl, $expiresAt->toIso8601String());
+                $this->queueWhatsApp($quote, $version, $approvalUrl, $pdfUrl, $expiresAt->toIso8601String());
             }
 
             return [
                 'approval_url' => $approvalUrl,
-                'pdf_url' => URL::temporarySignedRoute('quotes.shared-pdf', $expiresAt, $parameters),
+                'pdf_url' => $pdfUrl,
                 'expires_at' => $expiresAt->toIso8601String(),
                 'whatsapp_queued' => $sendWhatsApp,
             ];
         });
     }
 
-    private function queueWhatsApp(Quote $quote, QuoteVersion $version, string $approvalUrl, string $expiresAt): void
+    private function queueWhatsApp(Quote $quote, QuoteVersion $version, string $approvalUrl, string $pdfUrl, string $expiresAt): void
     {
         if (! config('quotes.whatsapp.enabled')) {
             throw ValidationException::withMessages(['send_whatsapp' => __('quotes.whatsapp_disabled')]);
+        }
+
+        $template = config('quotes.whatsapp.pdf_template');
+        if (! is_string($template) || trim($template) === '') {
+            throw ValidationException::withMessages(['send_whatsapp' => __('quotes.whatsapp_pdf_template_required')]);
         }
 
         if (parse_url($approvalUrl, PHP_URL_SCHEME) !== 'https'
@@ -103,9 +109,10 @@ class QuoteService
             $quote->number,
             $approvalUrl,
             $expiresAt,
-            config('quotes.whatsapp.template'),
+            $template,
             config('quotes.whatsapp.language'),
             $version->getKey(),
+            $pdfUrl,
         );
     }
 

@@ -5,6 +5,7 @@ return [
     'whatsapp' => [
         'enabled' => env('QUOTE_WHATSAPP_ENABLED', false),
         'template' => env('QUOTE_WHATSAPP_TEMPLATE', 'orcamento_disponivel'),
+        'pdf_template' => env('QUOTE_WHATSAPP_PDF_TEMPLATE'),
         'language' => env('QUOTE_WHATSAPP_LANGUAGE', 'pt_BR'),
     ],
 ];

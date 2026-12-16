@@ -30,6 +30,7 @@ class SendQuoteWhatsApp implements ShouldBeEncrypted, ShouldQueue
         public readonly string $template,
         public readonly string $language,
         public readonly ?int $quoteVersionId = null,
+        public readonly ?string $pdfUrl = null,
     ) {
         $this->onQueue('whatsapp')->afterCommit();
     }
@@ -45,9 +46,11 @@ class SendQuoteWhatsApp implements ShouldBeEncrypted, ShouldQueue
             throw new LogicException('Quote WhatsApp sending is disabled or the approval link has expired.');
         }
 
-        $messageId = $sender->sendTemplate($this->recipient, $this->template, $this->language, [
-            $this->clientName, $this->quoteNumber, $this->approvalUrl,
-        ]);
+        $parameters = ($this->pdfUrl ?? null) !== null
+            ? [$this->clientName, $this->pdfUrl]
+            : [$this->clientName, $this->quoteNumber, $this->approvalUrl];
+
+        $messageId = $sender->sendTemplate($this->recipient, $this->template, $this->language, $parameters);
 
         Log::info('quotes.whatsapp.accepted', [...$this->logContext(), 'provider_message_id' => $messageId]);
     }

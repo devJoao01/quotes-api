@@ -32,7 +32,7 @@ for (const scenario of scenarios) {
         }
 
         const serialized = JSON.stringify(result.records);
-        for (const sensitive of ['fake-private-token-', 'fake-private-signature-', '5541999991234', 'Private test client', 'https://example.test/approval']) {
+        for (const sensitive of ['fake-private-token-', 'fake-private-signature-', 'fake-private-pdf-signature-', '5541999991234', 'Private test client', 'https://example.test/approval', 'https://example.test/shared-pdf']) {
             expect(serialized).not.toContain(sensitive);
         }
         await testInfo.attach('isolated-whatsapp-logs', {

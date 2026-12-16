@@ -104,8 +104,9 @@ class SendQuoteWhatsAppTest extends TestCase
                 && $job->quoteNumber === $version->quote->number
                 && $job->quoteVersionId === $version->id
                 && $job->approvalUrl === $response->json('data.approval_url')
+                && $job->pdfUrl === $response->json('data.pdf_url')
                 && $job->expiresAt === $response->json('data.expires_at')
-                && $job->template === 'orcamento_disponivel' && $job->language === 'pt_BR';
+                && $job->template === 'gesto_de_servios_e_oramentos' && $job->language === 'pt_BR';
         });
         Queue::assertPushed(SendQuoteWhatsApp::class, 1);
         Http::assertNothingSent();
@@ -121,6 +122,51 @@ class SendQuoteWhatsAppTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('phone');
         $this->assertSame('draft', $version->fresh()->status);
         Queue::assertNothingPushed();
+    }
+
+    public function test_missing_pdf_template_rolls_back_without_queuing_an_incompatible_message(): void
+    {
+        $version = $this->draft()->refresh();
+        $attributes = $version->getAttributes();
+        $this->enableSending();
+        config(['quotes.whatsapp.pdf_template' => null]);
+
+        $this->postJson('/api/v1/quotes/'.$version->quote_id.'/send', $this->sendPayload())
+            ->assertUnprocessable()->assertJsonPath('errors.send_whatsapp.0', __('quotes.whatsapp_pdf_template_required'))
+            ->assertJsonMissingPath('data.pdf_url');
+
+        $this->assertSame($attributes, $version->fresh()->getAttributes());
+        Queue::assertNothingPushed();
+        Http::assertNothingSent();
+    }
+
+    public function test_both_links_in_the_queued_job_are_signed_for_the_same_version_and_expiration(): void
+    {
+        $version = $this->draft();
+        $this->enableSending();
+        $response = $this->postJson('/api/v1/quotes/'.$version->quote_id.'/send', $this->sendPayload())->assertOk();
+
+        foreach (['approval_url', 'pdf_url'] as $field) {
+            $url = $response->json('data.'.$field);
+            $this->assertTrue(URL::hasValidSignature(\Illuminate\Http\Request::create($url)));
+            parse_str(parse_url($url, PHP_URL_QUERY), $parameters);
+            $this->assertSame((string) $version->id, $parameters['version']);
+            $this->assertSame(strtotime($response->json('data.expires_at')), (int) $parameters['expires']);
+        }
+    }
+
+    public function test_legacy_job_without_pdf_preserves_its_three_parameter_template(): void
+    {
+        $this->enableSending();
+        $job = new SendQuoteWhatsApp('5541999991234', 'Cliente', 'QUO-LEGACY', 'https://example.test/approval',
+            now()->addHour()->toIso8601String(), 'orcamento_disponivel', 'pt_BR');
+        $sender = Mockery::mock(WhatsAppSenderContract::class);
+        $sender->shouldReceive('sendTemplate')->once()->with('5541999991234', 'orcamento_disponivel', 'pt_BR', [
+            'Cliente', 'QUO-LEGACY', 'https://example.test/approval',
+        ])->andReturn('legacy-message');
+
+        $job->handle($sender);
+        Http::assertNothingSent();
     }
 
     public function test_marking_failure_rolls_back_and_does_not_leave_a_job_committed(): void
@@ -153,10 +199,10 @@ class SendQuoteWhatsAppTest extends TestCase
         $job = $this->job();
         $job->handle($this->app->make(WhatsAppSenderContract::class));
         Http::assertSent(fn (Request $request): bool => $request['to'] === '5541999991234'
-            && $request['template']['name'] === 'orcamento_disponivel'
+            && $request['template']['name'] === 'gesto_de_servios_e_oramentos'
             && $request['template']['language']['code'] === 'pt_BR'
             && array_column($request['template']['components'][0]['parameters'], 'text') === [
-                'Cliente snapshot', 'QUO-TEST', 'https://quotes.example.test/approval',
+                'Cliente snapshot', 'https://quotes.example.test/shared-pdf',
             ]);
         Http::assertSentCount(1);
         Log::shouldHaveReceived('info')->with('quotes.whatsapp.processing', [
@@ -233,7 +279,7 @@ class SendQuoteWhatsAppTest extends TestCase
 
     private function enableSending(): void
     {
-        config(['quotes.whatsapp.enabled' => true]);
+        config(['quotes.whatsapp.enabled' => true, 'quotes.whatsapp.pdf_template' => 'gesto_de_servios_e_oramentos']);
         URL::forceRootUrl('https://quotes.example.test');
         URL::forceScheme('https');
     }
@@ -247,8 +293,8 @@ class SendQuoteWhatsAppTest extends TestCase
     {
         return new SendQuoteWhatsApp(
             '5541999991234', 'Cliente snapshot', 'QUO-TEST', 'https://quotes.example.test/approval',
-            $expiresAt ?? now()->addDay()->toIso8601String(), 'orcamento_disponivel', 'pt_BR',
-            123,
+            $expiresAt ?? now()->addDay()->toIso8601String(), 'gesto_de_servios_e_oramentos', 'pt_BR',
+            123, 'https://quotes.example.test/shared-pdf',
         );
     }
 }

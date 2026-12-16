@@ -77,7 +77,7 @@ class RedisConfigurationTest extends TestCase
         $job = new SendQuoteWhatsApp(
             '5541999991234', 'Redis test client', 'QUO-REDIS-TEST',
             'https://example.test/private-approval', now()->addHour()->toIso8601String(),
-            'orcamento_disponivel', 'pt_BR',
+            'gesto_de_servios_e_oramentos', 'pt_BR', null, 'https://example.test/private-pdf',
         );
         $queued = null;
 
@@ -89,11 +89,13 @@ class RedisConfigurationTest extends TestCase
             $payload = $queued->payload();
             $this->assertSame(SendQuoteWhatsApp::class, $payload['data']['commandName']);
             $this->assertStringNotContainsString('private-approval', $payload['data']['command']);
+            $this->assertStringNotContainsString('private-pdf', $payload['data']['command']);
             $decoded = unserialize(decrypt($payload['data']['command']), [
                 'allowed_classes' => [SendQuoteWhatsApp::class],
             ]);
             $this->assertInstanceOf(SendQuoteWhatsApp::class, $decoded);
             $this->assertSame($job->approvalUrl, $decoded->approvalUrl);
+            $this->assertSame($job->pdfUrl, $decoded->pdfUrl);
         } finally {
             $queued?->delete();
             $queue->clear($name);
