@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Auth\Services;
 
-use App\Models\User;
 use App\Modules\Auth\Exceptions\InvalidCredentialsException;
+use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Repositories\Contracts\UserRepositoryContract;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Clients\Http\Requests;
+namespace App\Modules\Quotes\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 

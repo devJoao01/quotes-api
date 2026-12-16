@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Modules\Clients\Http\Resources;
+namespace App\Modules\Quotes\Http\Resources;
 
 use App\Modules\Quotes\Models\Quote;
 use Illuminate\Http\Request;

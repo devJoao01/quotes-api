@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Auth;
 
-use App\Models\User;
 use App\Modules\Auth\Exceptions\InvalidCredentialsException;
+use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Services\AuthService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Auth;
@@ -66,6 +66,22 @@ class AuthTest extends TestCase
             ->assertExactJson([
                 'data' => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email],
             ]);
+    }
+
+    public function test_tokens_keep_the_legacy_user_type_and_authenticate_after_the_model_move(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('before-modularization');
+        $storedToken = $token->accessToken->fresh();
+
+        $this->assertSame('App\\Models\\User', $storedToken->tokenable_type);
+        $this->assertInstanceOf(User::class, $storedToken->tokenable);
+        $this->assertTrue($storedToken->tokenable->is($user));
+
+        $this->requestWithToken('GET', '/api/v1/auth/me', $token->plainTextToken)
+            ->assertOk()->assertJsonPath('data.id', $user->id);
+        $this->requestWithToken('POST', '/api/v1/auth/logout', $token->plainTextToken)->assertOk();
+        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $storedToken->id]);
     }
 
     public function test_login_succeeds_after_a_token_authenticated_request_in_the_same_application(): void

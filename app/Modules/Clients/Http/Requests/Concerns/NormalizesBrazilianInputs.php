@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Http\Requests\Concerns;
+namespace App\Modules\Clients\Http\Requests\Concerns;
 
 use App\Rules\BrazilianDocument;
 use App\Rules\BrazilianPhone;

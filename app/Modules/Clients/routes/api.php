@@ -18,11 +18,6 @@ Route::get('clients/{client}', [ClientController::class, 'show'])
     ->whereNumber('client')
     ->name('clients.show');
 
-Route::get('clients/{client}/quotes', [ClientController::class, 'quotes'])
-    ->middleware('auth:sanctum')
-    ->whereNumber('client')
-    ->name('clients.quotes.index');
-
 Route::patch('clients/{client}', [ClientController::class, 'update'])
     ->middleware('auth:sanctum')
     ->whereNumber('client')

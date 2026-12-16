@@ -18,6 +18,9 @@ interface QuoteRepositoryContract
     /** @return LengthAwarePaginator<int, Quote> */
     public function paginate(int $perPage, int $page, ?string $query = null): LengthAwarePaginator;
 
+    /** @return LengthAwarePaginator<int, Quote> */
+    public function paginateForClient(int $clientId, int $perPage, int $page): LengthAwarePaginator;
+
     public function loadDetails(Quote $quote): Quote;
 
     public function lockForUpdate(Quote $quote): Quote;

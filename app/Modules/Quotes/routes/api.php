@@ -2,8 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Modules\Quotes\Http\Controllers\ClientQuoteController;
 use App\Modules\Quotes\Http\Controllers\QuoteController;
 use Illuminate\Support\Facades\Route;
+
+Route::get('clients/{client}/quotes', [ClientQuoteController::class, 'index'])
+    ->middleware('auth:sanctum')
+    ->whereNumber('client')
+    ->name('clients.quotes.index');
 
 Route::get('quotes', [QuoteController::class, 'index'])
     ->middleware('auth:sanctum')

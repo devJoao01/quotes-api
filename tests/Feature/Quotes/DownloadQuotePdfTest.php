@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Quotes;
 
-use App\Models\User;
+use App\Modules\Auth\Models\User;
 use App\Modules\Quotes\Models\Quote;
 use App\Modules\Quotes\Models\QuoteCancellation;
 use App\Modules\Quotes\Models\QuoteItem;

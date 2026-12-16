@@ -14,6 +14,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class QuoteRepository implements QuoteRepositoryContract
 {
+    /** @return LengthAwarePaginator<int, Quote> */
+    public function paginateForClient(int $clientId, int $perPage, int $page): LengthAwarePaginator
+    {
+        return Quote::query()
+            ->where('client_id', $clientId)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate(perPage: $perPage, page: $page);
+    }
+
     public function lockForUpdate(Quote $quote): Quote
     {
         return $quote->refreshForUpdate()->loadExists('cancellation');

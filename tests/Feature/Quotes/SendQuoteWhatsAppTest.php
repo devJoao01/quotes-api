@@ -6,7 +6,7 @@ namespace Tests\Feature\Quotes;
 
 use App\Integrations\WhatsApp\Contracts\WhatsAppSenderContract;
 use App\Integrations\WhatsApp\Exceptions\WhatsAppSendException;
-use App\Models\User;
+use App\Modules\Auth\Models\User;
 use App\Modules\Quotes\Jobs\SendQuoteWhatsApp;
 use App\Modules\Quotes\Models\QuoteVersion;
 use App\Modules\Quotes\Repositories\Contracts\QuoteRepositoryContract;

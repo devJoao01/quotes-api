@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Quotes\Services;
 
 use App\Modules\Clients\Repositories\Contracts\ClientRepositoryContract;
-use App\Modules\Quotes\Jobs\SendQuoteWhatsApp;
 use App\Modules\Quotes\Models\Quote;
 use App\Modules\Quotes\Models\QuoteVersion;
 use App\Modules\Quotes\Repositories\Contracts\QuoteRepositoryContract;
-use App\Rules\BrazilianPhone;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as PdfDocument;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -17,16 +15,15 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Propaganistas\LaravelPhone\PhoneNumber;
 
 class QuoteService
 {
     public function __construct(
         private readonly QuoteRepositoryContract $quoteRepository,
         private readonly ClientRepositoryContract $clientRepository,
+        private readonly QuoteWhatsAppService $quoteWhatsAppService,
     ) {}
 
     /**
@@ -70,7 +67,7 @@ class QuoteService
             $this->quoteRepository->markAsSent($quote, $version);
 
             if ($sendWhatsApp) {
-                $this->queueWhatsApp($quote, $version, $approvalUrl, $pdfUrl, $expiresAt->toIso8601String());
+                $this->quoteWhatsAppService->queue($quote, $version, $approvalUrl, $pdfUrl, $expiresAt->toIso8601String());
             }
 
             return [
@@ -80,40 +77,6 @@ class QuoteService
                 'whatsapp_queued' => $sendWhatsApp,
             ];
         });
-    }
-
-    private function queueWhatsApp(Quote $quote, QuoteVersion $version, string $approvalUrl, string $pdfUrl, string $expiresAt): void
-    {
-        if (! config('quotes.whatsapp.enabled')) {
-            throw ValidationException::withMessages(['send_whatsapp' => __('quotes.whatsapp_disabled')]);
-        }
-
-        $template = config('quotes.whatsapp.pdf_template');
-        if (! is_string($template) || trim($template) === '') {
-            throw ValidationException::withMessages(['send_whatsapp' => __('quotes.whatsapp_pdf_template_required')]);
-        }
-
-        if (parse_url($approvalUrl, PHP_URL_SCHEME) !== 'https'
-            || in_array(parse_url($approvalUrl, PHP_URL_HOST), ['localhost', '127.0.0.1', '::1', '[::1]'], true)) {
-            throw ValidationException::withMessages(['send_whatsapp' => __('quotes.whatsapp_public_link_required')]);
-        }
-
-        $snapshot = Validator::make($version->client_snapshot, [
-            'name' => ['required', 'string'],
-            'phone' => ['bail', 'required', 'string', new BrazilianPhone],
-        ], attributes: ['name' => 'nome do cliente', 'phone' => 'telefone do cliente'])->validate();
-
-        SendQuoteWhatsApp::dispatch(
-            ltrim((new PhoneNumber('+55'.$snapshot['phone'], 'BR'))->formatE164(), '+'),
-            $snapshot['name'],
-            $quote->number,
-            $approvalUrl,
-            $expiresAt,
-            $template,
-            config('quotes.whatsapp.language'),
-            $version->getKey(),
-            $pdfUrl,
-        );
     }
 
     public function approval(Quote $quote, int $versionId): QuoteVersion

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Http\Requests\Concerns\NormalizesBrazilianInputs;
+use App\Modules\Clients\Http\Requests\Concerns\NormalizesBrazilianInputs;
 use App\Rules\BrazilianDocument;
 use App\Rules\BrazilianPhone;
 use Illuminate\Contracts\Validation\ValidationRule;

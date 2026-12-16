@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Quotes;
 
-use App\Models\User;
+use App\Modules\Auth\Models\User;
 use App\Modules\Quotes\Models\Quote;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;

@@ -1,9 +1,15 @@
 <?php
 
+use App\Integrations\WhatsApp\Providers\WhatsAppServiceProvider;
+use App\Modules\Auth\Providers\AuthServiceProvider;
+use App\Modules\Clients\Providers\ClientsServiceProvider;
+use App\Modules\Quotes\Providers\QuotesServiceProvider;
 use App\Providers\AppServiceProvider;
-use App\Providers\WhatsAppServiceProvider;
 
 return [
     AppServiceProvider::class,
+    AuthServiceProvider::class,
+    ClientsServiceProvider::class,
+    QuotesServiceProvider::class,
     WhatsAppServiceProvider::class,
 ];

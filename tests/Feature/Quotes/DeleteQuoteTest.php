@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Quotes;
 
-use App\Models\User;
+use App\Modules\Auth\Models\User;
 use App\Modules\Finance\Models\Expense;
 use App\Modules\Finance\Models\Receipt;
 use App\Modules\Fiscal\Models\FiscalInvoice;

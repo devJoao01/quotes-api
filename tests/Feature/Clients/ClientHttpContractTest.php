@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Clients;
 
-use App\Models\User;
+use App\Modules\Auth\Models\User;
 use App\Modules\Clients\Models\Client;
 use App\Modules\Quotes\Models\Quote;
 use Illuminate\Database\Eloquent\Model;

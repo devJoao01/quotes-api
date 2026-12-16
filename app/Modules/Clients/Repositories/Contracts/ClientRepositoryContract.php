@@ -6,7 +6,6 @@ namespace App\Modules\Clients\Repositories\Contracts;
 
 use App\Modules\Clients\Models\Client;
 use App\Modules\Clients\Repositories\ClientRepository;
-use App\Modules\Quotes\Models\Quote;
 use Illuminate\Container\Attributes\Bind;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
@@ -17,9 +16,6 @@ interface ClientRepositoryContract
      * @return LengthAwarePaginator<int, Client>
      */
     public function paginate(int $perPage, int $page, ?string $query = null): LengthAwarePaginator;
-
-    /** @return LengthAwarePaginator<int, Quote> */
-    public function paginateQuotes(Client $client, int $perPage, int $page): LengthAwarePaginator;
 
     public function findByIdOrFail(int $id): Client;
 

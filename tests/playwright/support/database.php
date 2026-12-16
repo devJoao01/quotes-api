@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Models\User;
+use App\Modules\Auth\Models\User;
 use App\Modules\Clients\Models\Client;
 use App\Modules\Quotes\Models\Quote;
 use App\Modules\Quotes\Models\QuoteItem;
