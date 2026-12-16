@@ -105,6 +105,7 @@ class QuoteService
             $expiresAt,
             config('quotes.whatsapp.template'),
             config('quotes.whatsapp.language'),
+            $version->getKey(),
         );
     }
 

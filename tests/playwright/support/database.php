@@ -39,6 +39,7 @@ $result = match ($input['operation'] ?? null) {
     'cleanup-quotes' => cleanupQuotes($input),
     'cleanup-approval-quote' => cleanupApprovalQuote($input),
     'inventory' => inventory(),
+    'whatsapp-logs' => (require __DIR__.'/whatsapp-logs.php')($input),
     default => throw new InvalidArgumentException('Unsupported test database operation.'),
 };
 

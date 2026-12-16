@@ -16,6 +16,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\URL;
 use Laravel\Sanctum\Sanctum;
@@ -101,6 +102,7 @@ class SendQuoteWhatsAppTest extends TestCase
                 && $job->connection === null && $job->queue === 'whatsapp' && $job->tries === 1
                 && $job->recipient === '5541999991234' && $job->clientName === 'Cliente snapshot'
                 && $job->quoteNumber === $version->quote->number
+                && $job->quoteVersionId === $version->id
                 && $job->approvalUrl === $response->json('data.approval_url')
                 && $job->expiresAt === $response->json('data.expires_at')
                 && $job->template === 'orcamento_disponivel' && $job->language === 'pt_BR';
@@ -142,6 +144,7 @@ class SendQuoteWhatsAppTest extends TestCase
 
     public function test_job_sends_the_expected_template_through_the_real_adapter_with_fake_http(): void
     {
+        Log::spy();
         $this->enableSending();
         config(['services.whatsapp' => [
             'access_token' => 'fake-job-token', 'phone_number_id' => '123456789', 'graph_version' => 'v23.0',
@@ -156,6 +159,38 @@ class SendQuoteWhatsAppTest extends TestCase
                 'Cliente snapshot', 'QUO-TEST', 'https://quotes.example.test/approval',
             ]);
         Http::assertSentCount(1);
+        Log::shouldHaveReceived('info')->with('quotes.whatsapp.processing', [
+            'quote_version_id' => 123, 'quote_number' => 'QUO-TEST',
+        ])->once();
+        Log::shouldHaveReceived('info')->with('quotes.whatsapp.accepted', [
+            'quote_version_id' => 123, 'quote_number' => 'QUO-TEST', 'provider_message_id' => 'fake-job-message',
+        ])->once();
+        Log::shouldNotHaveReceived('error');
+    }
+
+    public function test_failure_callback_logs_only_safe_identifiers_and_exception_type(): void
+    {
+        Log::spy();
+        $exception = new RuntimeException('secret-token https://example.test/?signature=secret 5541999991234');
+        $this->job()->failed($exception);
+
+        Log::shouldHaveReceived('error')->once()->with('quotes.whatsapp.failed', [
+            'quote_version_id' => 123, 'quote_number' => 'QUO-TEST', 'error_type' => RuntimeException::class,
+        ]);
+        Log::shouldNotHaveReceived('info');
+        Http::assertNothingSent();
+    }
+
+    public function test_failure_callback_handles_jobs_without_version_id_and_without_exception(): void
+    {
+        Log::spy();
+        $job = new SendQuoteWhatsApp('5541999991234', 'Cliente', 'QUO-LEGACY', 'https://example.test',
+            now()->addHour()->toIso8601String(), 'orcamento_disponivel', 'pt_BR');
+        $job->failed(null);
+
+        Log::shouldHaveReceived('error')->once()->with('quotes.whatsapp.failed', [
+            'quote_version_id' => null, 'quote_number' => 'QUO-LEGACY', 'error_type' => null,
+        ]);
     }
 
     public function test_expired_or_disabled_job_does_not_call_the_sender(): void
@@ -176,11 +211,17 @@ class SendQuoteWhatsAppTest extends TestCase
 
     public function test_job_propagates_failure_without_silently_claiming_delivery(): void
     {
+        Log::spy();
         $this->enableSending();
         $sender = Mockery::mock(WhatsAppSenderContract::class);
         $sender->shouldReceive('sendTemplate')->once()->andThrow(new WhatsAppSendException(429, 130429));
-        $this->expectException(WhatsAppSendException::class);
-        $this->job()->handle($sender);
+        try {
+            $this->job()->handle($sender);
+            $this->fail('Expected sender failure.');
+        } catch (WhatsAppSendException $exception) {
+            $this->assertSame(429, $exception->httpStatus);
+        }
+        Log::shouldNotHaveReceived('info', ['quotes.whatsapp.accepted', Mockery::any()]);
     }
 
     private function draft(): QuoteVersion
@@ -207,6 +248,7 @@ class SendQuoteWhatsAppTest extends TestCase
         return new SendQuoteWhatsApp(
             '5541999991234', 'Cliente snapshot', 'QUO-TEST', 'https://quotes.example.test/approval',
             $expiresAt ?? now()->addDay()->toIso8601String(), 'orcamento_disponivel', 'pt_BR',
+            123,
         );
     }
 }

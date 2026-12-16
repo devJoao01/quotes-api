@@ -9,7 +9,9 @@ use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use LogicException;
+use Throwable;
 
 class SendQuoteWhatsApp implements ShouldBeEncrypted, ShouldQueue
 {
@@ -27,6 +29,7 @@ class SendQuoteWhatsApp implements ShouldBeEncrypted, ShouldQueue
         public readonly string $expiresAt,
         public readonly string $template,
         public readonly string $language,
+        public readonly ?int $quoteVersionId = null,
     ) {
         $this->onQueue('whatsapp')->afterCommit();
     }
@@ -36,12 +39,30 @@ class SendQuoteWhatsApp implements ShouldBeEncrypted, ShouldQueue
      */
     public function handle(WhatsAppSenderContract $sender): void
     {
+        Log::info('quotes.whatsapp.processing', $this->logContext());
+
         if (! config('quotes.whatsapp.enabled') || Carbon::parse($this->expiresAt)->isPast()) {
             throw new LogicException('Quote WhatsApp sending is disabled or the approval link has expired.');
         }
 
-        $sender->sendTemplate($this->recipient, $this->template, $this->language, [
+        $messageId = $sender->sendTemplate($this->recipient, $this->template, $this->language, [
             $this->clientName, $this->quoteNumber, $this->approvalUrl,
         ]);
+
+        Log::info('quotes.whatsapp.accepted', [...$this->logContext(), 'provider_message_id' => $messageId]);
+    }
+
+    public function failed(?Throwable $exception): void
+    {
+        Log::error('quotes.whatsapp.failed', [
+            ...$this->logContext(),
+            'error_type' => $exception === null ? null : $exception::class,
+        ]);
+    }
+
+    /** @return array{quote_version_id: int|null, quote_number: string} */
+    private function logContext(): array
+    {
+        return ['quote_version_id' => $this->quoteVersionId ?? null, 'quote_number' => $this->quoteNumber];
     }
 }
