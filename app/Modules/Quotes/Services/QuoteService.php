@@ -47,7 +47,7 @@ class QuoteService
         return $this->quoteRepository->loadDetails($quote);
     }
 
-    /** @return array{approval_url: string, expires_at: string, whatsapp_queued: bool} */
+    /** @return array{approval_url: string, pdf_url: string, expires_at: string, whatsapp_queued: bool} */
     public function send(Quote $quote, bool $sendWhatsApp = false): array
     {
         return DB::transaction(function () use ($quote, $sendWhatsApp): array {
@@ -63,9 +63,8 @@ class QuoteService
             }
 
             $expiresAt = now()->addMinutes((int) config('quotes.approval_link_ttl_minutes'));
-            $approvalUrl = URL::temporarySignedRoute('quotes.approval', $expiresAt, [
-                'quote' => $quote->getKey(), 'version' => $version->getKey(),
-            ]);
+            $parameters = ['quote' => $quote->getKey(), 'version' => $version->getKey()];
+            $approvalUrl = URL::temporarySignedRoute('quotes.approval', $expiresAt, $parameters);
 
             $this->quoteRepository->markAsSent($quote, $version);
 
@@ -75,6 +74,7 @@ class QuoteService
 
             return [
                 'approval_url' => $approvalUrl,
+                'pdf_url' => URL::temporarySignedRoute('quotes.shared-pdf', $expiresAt, $parameters),
                 'expires_at' => $expiresAt->toIso8601String(),
                 'whatsapp_queued' => $sendWhatsApp,
             ];
@@ -146,6 +146,17 @@ class QuoteService
 
         if ($version === null) {
             throw ValidationException::withMessages(['quote' => __('quotes.no_version_for_pdf')]);
+        }
+
+        return Pdf::loadView('quotes.pdf', ['quote' => $quote, 'version' => $version]);
+    }
+
+    public function sharedPdf(Quote $quote, int $versionId): PdfDocument
+    {
+        $version = $this->quoteRepository->findPublishedVersionWithItems($quote, $versionId);
+
+        if ($quote->cancellation_exists || $version === null) {
+            throw (new ModelNotFoundException)->setModel(Quote::class, [$quote->getKey()]);
         }
 
         return Pdf::loadView('quotes.pdf', ['quote' => $quote, 'version' => $version]);

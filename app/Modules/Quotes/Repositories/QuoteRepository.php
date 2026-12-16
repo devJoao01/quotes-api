@@ -48,6 +48,17 @@ class QuoteRepository implements QuoteRepositoryContract
             }])->first();
     }
 
+    public function findPublishedVersionWithItems(Quote $quote, int $versionId): ?QuoteVersion
+    {
+        $quote->loadExists('cancellation');
+
+        return $quote->versions()->whereKey($versionId)->whereNotNull('sent_at')
+            ->whereIn('status', ['sent', 'approved', 'rejected'])
+            ->with(['items' => function (HasMany $items): void {
+                $items->orderBy('position')->orderBy('id');
+            }])->first();
+    }
+
     public function recordDecision(Quote $quote, QuoteVersion $version, string $decision, ?string $feedback): QuoteVersion
     {
         $version->update([

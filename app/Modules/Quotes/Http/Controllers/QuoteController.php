@@ -69,6 +69,12 @@ class QuoteController extends Controller
         ]);
     }
 
+    public function sharedPdf(ApprovalQuoteRequest $request, Quote $quote): Response
+    {
+        return $this->quoteService->sharedPdf($quote, (int) $request->validated('version'))
+            ->stream('orcamento-'.$quote->id.'.pdf');
+    }
+
     public function approval(ApprovalQuoteRequest $request, Quote $quote): JsonResponse
     {
         return QuoteVersionResource::make($this->quoteService->approval($quote, (int) $request->validated('version')))

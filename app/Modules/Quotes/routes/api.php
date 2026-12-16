@@ -36,6 +36,10 @@ Route::get('quotes/{quote}/pdf', [QuoteController::class, 'pdf'])
 Route::post('quotes/{quote}/send', [QuoteController::class, 'send'])
     ->middleware('auth:sanctum')->whereNumber('quote')->name('quotes.send');
 
+Route::get('quotes/{quote}/shared-pdf', [QuoteController::class, 'sharedPdf'])
+    ->middleware(['signed', 'throttle:60,1', 'cache.headers:private;no_store'])
+    ->whereNumber('quote')->name('quotes.shared-pdf');
+
 Route::get('quotes/{quote}/approval', [QuoteController::class, 'approval'])
     ->middleware(['signed', 'throttle:60,1'])->whereNumber('quote')->name('quotes.approval');
 

@@ -6,11 +6,13 @@ namespace Tests\Feature\Quotes;
 
 use App\Models\User;
 use App\Modules\Quotes\Models\Quote;
+use App\Modules\Quotes\Models\QuoteCancellation;
 use App\Modules\Quotes\Models\QuoteItem;
 use App\Modules\Quotes\Models\QuoteVersion;
 use App\Modules\Quotes\Services\QuoteService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
 use Laravel\Sanctum\Sanctum;
 use LogicException;
 use Tests\TestCase;
@@ -19,6 +21,90 @@ class DownloadQuotePdfTest extends TestCase
 {
     use DatabaseTransactions {
         beginDatabaseTransaction as private beginConfiguredDatabaseTransaction;
+    }
+
+    public function test_send_returns_a_public_pdf_link_that_opens_without_authentication(): void
+    {
+        $version = QuoteVersion::factory()->create();
+        $token = User::factory()->create()->createToken('shared-pdf');
+        $response = $this->postJson('/api/v1/quotes/'.$version->quote_id.'/send', [], [
+            'Authorization' => 'Bearer '.$token->plainTextToken,
+        ])->assertOk();
+
+        $this->app['auth']->forgetGuards();
+        $this->get($response->json('data.pdf_url'))->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+        $this->assertGuest();
+        parse_str(parse_url($response->json('data.pdf_url'), PHP_URL_QUERY), $parameters);
+        $this->assertSame((string) $version->id, $parameters['version']);
+        $this->assertSame(strtotime($response->json('data.expires_at')), (int) $parameters['expires']);
+    }
+
+    public function test_public_pdf_requires_an_unmodified_unexpired_signature(): void
+    {
+        $version = QuoteVersion::factory()->sent()->create();
+        $parameters = ['quote' => $version->quote_id, 'version' => $version->id];
+        $valid = URL::temporarySignedRoute('quotes.shared-pdf', now()->addHour(), $parameters);
+        $expired = URL::temporarySignedRoute('quotes.shared-pdf', now()->subMinute(), $parameters);
+
+        $this->getJson($expired)->assertForbidden();
+        $this->getJson($valid.'&extra=changed')->assertForbidden();
+        $this->getJson('/api/v1/quotes/'.$version->quote_id.'/shared-pdf?version='.$version->id)->assertForbidden();
+        $response = $this->get($valid)->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        $this->assertStringContainsString('inline', $response->headers->get('Content-Disposition'));
+    }
+
+    public function test_public_pdf_uses_the_published_snapshot_not_a_newer_draft(): void
+    {
+        $version = QuoteVersion::factory()->sent()->create(['description' => 'Conteúdo enviado'])->refresh();
+        QuoteVersion::factory()->for($version->quote)->create(['version_number' => 2, 'description' => 'Rascunho novo']);
+        $attributes = $version->getAttributes();
+        $text = $this->app->make(QuoteService::class)->sharedPdf($version->quote, $version->id)->getDomPDF()->getDom()->textContent;
+
+        $this->assertStringContainsString('Conteúdo enviado', $text);
+        $this->assertStringNotContainsString('Rascunho novo', $text);
+        $this->assertSame($attributes, $version->fresh()->getAttributes());
+    }
+
+    public function test_signed_pdf_cannot_expose_drafts_or_versions_of_another_quote(): void
+    {
+        $draft = QuoteVersion::factory()->create();
+        $other = QuoteVersion::factory()->sent()->create();
+        foreach ([$draft->id, $other->id] as $versionId) {
+            $url = URL::temporarySignedRoute('quotes.shared-pdf', now()->addHour(), [
+                'quote' => $draft->quote_id, 'version' => $versionId,
+            ]);
+            $this->getJson($url)->assertNotFound();
+        }
+    }
+
+    public function test_public_pdf_remains_available_after_a_decision_but_requires_a_sent_date(): void
+    {
+        $version = QuoteVersion::factory()->sent()->create();
+        $url = URL::temporarySignedRoute('quotes.shared-pdf', now()->addHour(), [
+            'quote' => $version->quote_id, 'version' => $version->id,
+        ]);
+
+        foreach (['approved', 'rejected'] as $status) {
+            $version->update(['status' => $status]);
+            $this->get($url)->assertOk();
+        }
+
+        $version->update(['sent_at' => null]);
+        $this->getJson($url)->assertNotFound();
+    }
+
+    public function test_cancellation_revokes_access_even_with_a_valid_pdf_signature(): void
+    {
+        $version = QuoteVersion::factory()->sent()->create();
+        $url = URL::temporarySignedRoute('quotes.shared-pdf', now()->addHour(), [
+            'quote' => $version->quote_id, 'version' => $version->id,
+        ]);
+        QuoteCancellation::factory()->for($version->quote)->create();
+
+        $this->getJson($url)->assertNotFound();
     }
 
     public function beginDatabaseTransaction(): void
