@@ -1,4 +1,5 @@
 import { test, expect } from '../../fixtures/quotes.js';
+import { execFileSync } from 'node:child_process';
 
 test('cria orçamento, baixa seu PDF e confirma que os dados não mudaram', { tag: ['@api', '@quotes'] }, async ({ request, quoteClient }) => {
     const creation = await request.post('/api/v1/quotes', {
@@ -18,6 +19,13 @@ test('cria orçamento, baixa seu PDF e confirma que os dados não mudaram', { ta
     const bytes = await pdf.body();
     expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
     expect(bytes.toString('latin1')).toContain('%%EOF');
+    const text = execFileSync('pdftotext', ['-', '-'], { input: bytes, encoding: 'utf8' });
+    expect(text).toContain(original.number);
+    expect(text).toContain(quoteClient.name);
+    expect(text).toContain('Preparação e pintura');
+    expect(text).toContain('Pintura das paredes');
+    expect(text).toContain('1.500,50');
+    expect(text).toContain('Entrada e saldo');
     const read = await request.get(url);
     expect(read.status()).toBe(200);
     expect((await read.json()).data).toEqual(original);

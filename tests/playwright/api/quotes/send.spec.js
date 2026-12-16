@@ -1,9 +1,11 @@
 import { test, expect } from '../../fixtures/quotes.js';
+import { testDatabase } from '../../support/database.js';
+import { execFileSync } from 'node:child_process';
 
 test.describe('Link assinado de orçamento', { tag: ['@api', '@quotes'] }, () => {
     test.use({ auth: false });
 
-    test('envia, permite consulta sem login e bloqueia adulteração e mudanças posteriores', async ({ request, authenticatedRequest, approvalQuote }) => {
+    test('envia, permite consulta sem login e bloqueia adulteração e mudanças posteriores', async ({ request, authenticatedRequest, approvalQuote, quoteClient, baseURL }) => {
         const path = `/api/v1/quotes/${approvalQuote.id}`;
         const send = await authenticatedRequest.post(`${path}/send`);
         expect(send.status()).toBe(200);
@@ -14,6 +16,27 @@ test.describe('Link assinado de orçamento', { tag: ['@api', '@quotes'] }, () =>
         expect(link.searchParams.get('version')).toBe(String(approvalQuote.versions[0].id));
         expect(Number(link.searchParams.get('expires'))).toBeGreaterThan(Date.now() / 1000);
         expect(Date.parse(sent.data.expires_at)).toBeGreaterThan(Date.now());
+
+        await test.step('validar o PDF público e bloquear alterações no link', async () => {
+            const pdfLink = new URL(sent.data.pdf_url);
+            expect(pdfLink.searchParams.get('version')).toBe(String(approvalQuote.versions[0].id));
+            expect(pdfLink.searchParams.get('expires')).toBe(link.searchParams.get('expires'));
+            expect(pdfLink.searchParams.has('signature')).toBe(true);
+            const pdf = await request.get(pdfLink.toString());
+            expect(pdf.status()).toBe(200);
+            expect(pdf.headers()['content-type']).toBe('application/pdf');
+            expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
+
+            const unsigned = new URL(pdfLink);
+            unsigned.searchParams.delete('signature');
+            expect((await request.get(unsigned.toString())).status()).toBe(403);
+            const altered = new URL(pdfLink);
+            altered.searchParams.set('version', String(approvalQuote.versions[0].id + 1));
+            expect((await request.get(altered.toString())).status()).toBe(403);
+            const expiryChanged = new URL(pdfLink);
+            expiryChanged.searchParams.set('expires', '1');
+            expect((await request.get(expiryChanged.toString())).status()).toBe(403);
+        });
 
         const read = await request.get(link.toString());
         expect(read.status()).toBe(200);
@@ -45,6 +68,62 @@ test.describe('Link assinado de orçamento', { tag: ['@api', '@quotes'] }, () =>
         const quote = await authenticatedRequest.get(path);
         expect(quote.status()).toBe(200);
         expect((await quote.json()).data.approved_version_id).toBeNull();
+
+        const identity = {
+            client: { id: quoteClient.id, name: quoteClient.name, document: quoteClient.document, created_at: quoteClient.created_at },
+            quote: { id: approvalQuote.id, created_at: approvalQuote.created_at,
+                version_id: approvalQuote.versions[0].id, version_created_at: approvalQuote.versions[0].created_at },
+        };
+        const state = action => testDatabase('pdf-state', { ...identity, action }, baseURL);
+
+        await test.step('expirar um link verdadeiro sem adulterar sua assinatura', async () => {
+            const short = state('short-link').url;
+            expect((await request.get(short)).status()).toBe(200);
+            await expect.poll(async () => {
+                const response = await request.get(short);
+                const status = response.status();
+                await response.dispose();
+                return status;
+            }, { timeout: 10000, intervals: [500, 1000] }).toBe(403);
+        });
+
+        await test.step('preservar a versão publicada e revogar o link após cancelamento', async () => {
+            try {
+                state('newer-draft');
+                const pdf = await request.get(sent.data.pdf_url);
+                expect(pdf.status()).toBe(200);
+                const text = execFileSync('pdftotext', ['-', '-'], { input: await pdf.body(), encoding: 'utf8' });
+                expect(text).toContain(approvalQuote.versions[0].description);
+                expect(text).toContain('Versão 1');
+                expect(text).not.toContain(`E2E PDF ${quoteClient.name}`);
+                state('cancel');
+                expect((await request.get(sent.data.pdf_url)).status()).toBe(404);
+            } finally {
+                expect(state('restore').restored).toBe(true);
+            }
+        });
+
+        if (process.env.PLAYWRIGHT_PUBLIC_BASE_URL) {
+            await test.step('abrir o PDF pelo HTTPS real do ngrok sem login', async () => {
+                const { url } = testDatabase('pdf-state', {
+                    ...identity, action: 'public-link', origin: process.env.PLAYWRIGHT_PUBLIC_BASE_URL,
+                }, baseURL);
+                const response = await request.get(url, { maxRedirects: 0 });
+                expect(response.status()).toBe(200);
+                expect(response.headers()['content-type']).toBe('application/pdf');
+                expect((await response.body()).subarray(0, 5).toString()).toBe('%PDF-');
+                const forgedLocal = new URL(url);
+                const localOrigin = new URL(baseURL);
+                forgedLocal.protocol = localOrigin.protocol;
+                forgedLocal.host = localOrigin.host;
+                expect((await request.get(forgedLocal.toString(), {
+                    headers: { 'X-Forwarded-Proto': 'https' },
+                })).status()).toBe(403);
+                expect((await request.get(sent.data.pdf_url, {
+                    headers: { 'X-Forwarded-Proto': 'https' },
+                })).status()).toBe(200);
+            });
+        }
     });
 
     test('sem autenticação não gera link nem muda o rascunho', async ({ request, authenticatedRequest, approvalQuote }) => {
@@ -63,7 +142,7 @@ test.describe('Link assinado de orçamento', { tag: ['@api', '@quotes'] }, () =>
 
         expect(response.status()).toBe(200);
         expect((await response.json()).data).toMatchObject({
-            approval_url: expect.any(String), whatsapp_queued: false,
+            approval_url: expect.any(String), pdf_url: expect.any(String), whatsapp_queued: false,
         });
         const read = await authenticatedRequest.get(path);
         expect(read.status()).toBe(200);
@@ -84,6 +163,7 @@ test.describe('Link assinado de orçamento', { tag: ['@api', '@quotes'] }, () =>
         const body = await response.json();
         expect(body.errors.whatsapp_opt_in).toEqual(expect.arrayContaining([expect.any(String)]));
         expect(body).not.toHaveProperty('data.approval_url');
+        expect(body).not.toHaveProperty('data.pdf_url');
         const read = await authenticatedRequest.get(path);
         expect(read.status()).toBe(200);
         expect((await read.json()).data).toEqual(approvalQuote);
@@ -102,6 +182,7 @@ test.describe('Link assinado de orçamento', { tag: ['@api', '@quotes'] }, () =>
                 'O envio de orçamentos por WhatsApp ainda não está habilitado.',
             ]);
             expect(body).not.toHaveProperty('data.approval_url');
+            expect(body).not.toHaveProperty('data.pdf_url');
             const read = await authenticatedRequest.get(path);
             expect(read.status()).toBe(200);
             expect((await read.json()).data).toEqual(approvalQuote);
@@ -113,7 +194,7 @@ test.describe('Link assinado de orçamento', { tag: ['@api', '@quotes'] }, () =>
             });
             expect(response.status()).toBe(200);
             expect((await response.json()).data).toMatchObject({
-                approval_url: expect.any(String), whatsapp_queued: false,
+                approval_url: expect.any(String), pdf_url: expect.any(String), whatsapp_queued: false,
             });
             const read = await authenticatedRequest.get(path);
             expect(read.status()).toBe(200);

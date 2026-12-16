@@ -35,17 +35,28 @@ test('cliente e orçamento: edita rascunho, gera PDF, envia link e recebe aprova
     });
 
     let link;
+    let pdfLink;
     await test.step('enviar manualmente e consultar sem login', async () => {
         const send = await authenticatedRequest.post(`${path}/send`, { data: { send_whatsapp: false } });
         expect(send.status()).toBe(200);
         const data = (await send.json()).data;
         expect(data.whatsapp_queued).toBe(false);
         link = data.approval_url;
+        pdfLink = data.pdf_url;
         const publicRead = await request.get(link);
         expect(publicRead.status()).toBe(200);
         expect((await publicRead.json()).data).toMatchObject({
             status: 'sent', description: changes.description, total_cents: changes.total_cents,
         });
+    });
+
+    await test.step('abrir o PDF assinado sem login antes da aprovação', async () => {
+        const pdf = await request.get(pdfLink);
+        expect(pdf.status()).toBe(200);
+        expect(pdf.headers()['content-type']).toBe('application/pdf');
+        expect(pdf.headers()['content-disposition']).toContain('inline');
+        expect(pdf.headers()['cache-control']).toContain('no-store');
+        expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
     });
 
     await test.step('aprovar e conferir o vínculo no orçamento', async () => {
@@ -64,5 +75,12 @@ test('cliente e orçamento: edita rascunho, gera PDF, envia link e recebe aprova
         const unchanged = await authenticatedRequest.get(path);
         expect(unchanged.status()).toBe(200);
         expect((await unchanged.json()).data).toEqual(quote);
+    });
+
+    await test.step('continuar abrindo o PDF da versão enviada após aprovar', async () => {
+        const pdf = await request.get(pdfLink);
+        expect(pdf.status()).toBe(200);
+        expect(pdf.headers()['content-type']).toBe('application/pdf');
+        expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
     });
 });

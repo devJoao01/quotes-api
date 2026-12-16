@@ -9,6 +9,7 @@ use App\Modules\Quotes\Models\QuoteItem;
 use App\Modules\Quotes\Models\QuoteVersion;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 if (PHP_SAPI !== 'cli') {
@@ -39,6 +40,7 @@ $result = match ($input['operation'] ?? null) {
     'cleanup-quotes' => cleanupQuotes($input),
     'cleanup-approval-quote' => cleanupApprovalQuote($input),
     'inventory' => inventory(),
+    'pdf-state' => pdfState($input),
     'whatsapp-logs' => (require __DIR__.'/whatsapp-logs.php')($input),
     default => throw new InvalidArgumentException('Unsupported test database operation.'),
 };
@@ -215,6 +217,90 @@ function cleanupApprovalQuote(array $input): array
         $quote->delete();
 
         return ['deleted' => true];
+    });
+}
+
+/**
+ * @param  array<string, mixed>  $input
+ * @return array<string, mixed>
+ */
+function pdfState(array $input): array
+{
+    $clientIdentity = $input['client'] ?? [];
+    $identity = $input['quote'] ?? [];
+    if (! is_string($clientIdentity['name'] ?? null)
+        || ! str_starts_with($clientIdentity['name'], 'E2E Quote ')
+        || ! Str::isUuid(substr($clientIdentity['name'], strlen('E2E Quote ')))
+        || ! is_int($clientIdentity['id'] ?? null) || ! is_int($identity['id'] ?? null)
+        || ! is_int($identity['version_id'] ?? null)) {
+        throw new InvalidArgumentException('Exact owned PDF-test identities are required.');
+    }
+
+    return DB::transaction(function () use ($input, $identity, $clientIdentity): array {
+        $client = Client::query()->lockForUpdate()->findOrFail($clientIdentity['id']);
+        $quote = $client->quotes()->withExists(['materials', 'receipts', 'expenses'])->lockForUpdate()->findOrFail($identity['id']);
+        $version = $quote->versions()->withExists('fiscalInvoices')->lockForUpdate()->findOrFail($identity['version_id']);
+        if ($client->name !== $clientIdentity['name'] || $client->document !== ($clientIdentity['document'] ?? null)
+            || $client->created_at->toIso8601String() !== ($clientIdentity['created_at'] ?? null)
+            || $quote->created_at->toIso8601String() !== ($identity['created_at'] ?? null)
+            || $version->created_at->toIso8601String() !== ($identity['version_created_at'] ?? null)
+            || $quote->work_status !== 'open' || $quote->approved_version_id !== null || $quote->completed_at !== null
+            || $quote->materials_exists || $quote->receipts_exists || $quote->expenses_exists
+            || $version->status !== 'sent' || $version->sent_at === null || $version->fiscal_invoices_exists) {
+            throw new LogicException('Refusing to modify an unowned or advanced PDF-test quote.');
+        }
+
+        $marker = 'E2E PDF '.$clientIdentity['name'];
+        $parameters = ['quote' => $quote->id, 'version' => $version->id];
+        switch ($input['action'] ?? null) {
+            case 'short-link':
+                return ['url' => URL::temporarySignedRoute('quotes.shared-pdf', now()->addSeconds(4), $parameters)];
+            case 'public-link':
+                $origin = $input['origin'] ?? '';
+                if (! is_string($origin) || ! preg_match('~^https://[a-z0-9-]+\.ngrok-free\.(dev|app)$~D', $origin)) {
+                    throw new InvalidArgumentException('An explicit HTTPS ngrok development origin is required.');
+                }
+                URL::useOrigin($origin);
+                URL::forceScheme('https');
+
+                return ['url' => URL::temporarySignedRoute('quotes.shared-pdf', now()->addMinutes(5), $parameters)];
+            case 'newer-draft':
+                if ($quote->versions()->count() !== 1 || $quote->cancellation()->exists()) {
+                    throw new LogicException('Expected one published test version.');
+                }
+                $draft = $version->replicate(['sent_at', 'approved_at', 'approval_token_hash', 'client_feedback', 'fiscal_invoices_exists']);
+                $draft->fill(['version_number' => 2, 'status' => 'draft', 'description' => $marker, 'total_cents' => 999]);
+                $draft->save();
+
+                return ['created' => true];
+            case 'cancel':
+                if ($quote->cancellation()->exists()) {
+                    throw new LogicException('Refusing to overwrite a cancellation.');
+                }
+                $quote->cancellation()->create(['reason' => $marker, 'cancelled_at' => now()]);
+
+                return ['created' => true];
+            case 'restore':
+                $draft = $quote->versions()->where('version_number', 2)->withExists(['items', 'fiscalInvoices'])->lockForUpdate()->first();
+                if ($draft !== null) {
+                    if ($draft->description !== $marker || $draft->status !== 'draft' || $draft->sent_at !== null
+                        || $draft->items_exists || $draft->fiscal_invoices_exists || $draft->total_cents !== 999) {
+                        throw new LogicException('Refusing to delete an unrelated draft.');
+                    }
+                    $draft->delete();
+                }
+                $cancellation = $quote->cancellation()->lockForUpdate()->first();
+                if ($cancellation !== null) {
+                    if ($cancellation->reason !== $marker || $cancellation->agreed_amount_cents !== null || $cancellation->settled_at !== null) {
+                        throw new LogicException('Refusing to delete an unrelated cancellation.');
+                    }
+                    $cancellation->delete();
+                }
+
+                return ['restored' => true];
+            default:
+                throw new InvalidArgumentException('Unsupported PDF test state.');
+        }
     });
 }
 
