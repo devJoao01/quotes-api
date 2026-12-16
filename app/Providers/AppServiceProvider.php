@@ -8,6 +8,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
@@ -20,6 +21,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if ($this->app->environment('local')) {
+            TrustProxies::at(gethostbynamel('ngrok') ?: []);
+        }
+
         foreach (['client' => Client::class, 'quote' => Quote::class] as $parameter => $model) {
             Route::bind($parameter, function (string $value) use ($model): Model {
                 $identifier = filter_var(ltrim($value, '0'), FILTER_VALIDATE_INT, [
