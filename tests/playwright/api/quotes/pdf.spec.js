@@ -26,6 +26,18 @@ test('cria orçamento, baixa seu PDF e confirma que os dados não mudaram', { ta
     expect(text).toContain('Pintura das paredes');
     expect(text).toContain('1.500,50');
     expect(text).toContain('Entrada e saldo');
+
+    const materialsPdf = await request.get(`${url}/materials/pdf`);
+    expect(materialsPdf.status()).toBe(200);
+    expect(materialsPdf.headers()['content-type']).toBe('application/pdf');
+    expect(materialsPdf.headers()['content-disposition']).toContain(`attachment; filename=materiais-orcamento-${original.id}.pdf`);
+    const materialsBytes = await materialsPdf.body();
+    expect(materialsBytes.subarray(0, 5).toString()).toBe('%PDF-');
+    const materialsText = execFileSync('pdftotext', ['-', '-'], { input: materialsBytes, encoding: 'utf8' });
+    expect(materialsText).toContain('Lista de materiais');
+    expect(materialsText).toContain(original.number);
+    expect(materialsText).toContain('Nenhum material informado.');
+
     const read = await request.get(url);
     expect(read.status()).toBe(200);
     expect((await read.json()).data).toEqual(original);

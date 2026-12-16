@@ -61,6 +61,11 @@ class QuoteController extends Controller
         return $this->quoteService->pdf($quote)->download('orcamento-'.$quote->id.'.pdf');
     }
 
+    public function materialsPdf(Quote $quote): Response
+    {
+        return $this->quoteService->materialsPdf($quote)->download('materiais-orcamento-'.$quote->id.'.pdf');
+    }
+
     public function send(SendQuoteRequest $request, Quote $quote): JsonResponse
     {
         return response()->json([

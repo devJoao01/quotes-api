@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Modules\Quotes\Repositories\Contracts;
 
 use App\Modules\Quotes\Models\Quote;
+use App\Modules\Quotes\Models\QuoteMaterial;
 use App\Modules\Quotes\Models\QuoteVersion;
 use App\Modules\Quotes\Repositories\QuoteRepository;
 use Illuminate\Container\Attributes\Bind;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
 
 #[Bind(QuoteRepository::class)]
 interface QuoteRepositoryContract
@@ -23,6 +25,9 @@ interface QuoteRepositoryContract
     public function latestVersionForUpdate(Quote $quote): ?QuoteVersion;
 
     public function latestVersionWithItems(Quote $quote): ?QuoteVersion;
+
+    /** @return Collection<int, QuoteMaterial> */
+    public function materials(Quote $quote): Collection;
 
     public function markAsSent(Quote $quote, QuoteVersion $version): void;
 

@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Modules\Quotes\Models\Quote;
 use App\Modules\Quotes\Models\QuoteCancellation;
 use App\Modules\Quotes\Models\QuoteItem;
+use App\Modules\Quotes\Models\QuoteMaterial;
 use App\Modules\Quotes\Models\QuoteVersion;
 use App\Modules\Quotes\Services\QuoteService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -21,6 +22,79 @@ class DownloadQuotePdfTest extends TestCase
 {
     use DatabaseTransactions {
         beginDatabaseTransaction as private beginConfiguredDatabaseTransaction;
+    }
+
+    public function test_real_token_downloads_the_separate_materials_pdf_without_changing_records(): void
+    {
+        $token = User::factory()->create()->createToken('materials-pdf');
+        $version = QuoteVersion::factory()->create()->refresh();
+        $quote = $version->quote->refresh();
+        $material = QuoteMaterial::factory()->for($quote)->create()->refresh();
+        $quoteAttributes = $quote->getAttributes();
+        $versionAttributes = $version->getAttributes();
+        $materialAttributes = $material->getAttributes();
+
+        $response = $this->get('/api/v1/quotes/'.$quote->id.'/materials/pdf', [
+            'Authorization' => 'Bearer '.$token->plainTextToken, 'Accept' => 'application/json',
+        ])->assertOk()->assertHeader('Content-Type', 'application/pdf')
+            ->assertDownload('materiais-orcamento-'.$quote->id.'.pdf');
+
+        $this->assertStringStartsWith('%PDF-', $response->getContent());
+        $this->assertStringContainsString('%%EOF', $response->getContent());
+        $this->assertSame($quoteAttributes, $quote->fresh()->getAttributes());
+        $this->assertSame($versionAttributes, $version->fresh()->getAttributes());
+        $this->assertSame($materialAttributes, $material->fresh()->getAttributes());
+    }
+
+    public function test_materials_pdf_only_contains_the_quotes_materials_and_escapes_their_content(): void
+    {
+        $quote = Quote::factory()->create();
+        QuoteMaterial::factory()->for($quote)->create(['name' => 'Primeiro material', 'description' => '<script>material</script>']);
+        QuoteMaterial::factory()->for($quote)->create(['name' => 'Segundo material', 'description' => null]);
+        QuoteMaterial::factory()->create(['name' => 'Material de outro orçamento']);
+
+        $document = $this->app->make(QuoteService::class)->materialsPdf($quote)->getDomPDF()->getDom();
+        $text = $document->textContent;
+
+        $this->assertStringContainsString($quote->number, $text);
+        $this->assertStringContainsString('Primeiro material', $text);
+        $this->assertStringContainsString('Segundo material', $text);
+        $this->assertStringContainsString('<script>material</script>', $text);
+        $this->assertStringContainsString('Não informada', $text);
+        $this->assertStringNotContainsString('Material de outro orçamento', $text);
+        $this->assertSame(0, $document->getElementsByTagName('script')->length);
+        $this->assertLessThan(strpos($text, 'Segundo material'), strpos($text, 'Primeiro material'));
+    }
+
+    public function test_materials_pdf_supports_an_empty_optional_list_without_a_quote_version(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+        $quote = Quote::factory()->create();
+
+        $this->getJson('/api/v1/quotes/'.$quote->id.'/materials/pdf')
+            ->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $text = $this->app->make(QuoteService::class)->materialsPdf($quote)->getDomPDF()->getDom()->textContent;
+        $this->assertStringContainsString('Nenhum material informado.', $text);
+        $this->assertSame(0, $quote->materials()->count());
+    }
+
+    public function test_materials_pdf_requires_authentication(): void
+    {
+        $quote = Quote::factory()->create();
+
+        foreach ([[], ['Authorization' => 'Bearer invalid-materials-token']] as $headers) {
+            $this->getJson('/api/v1/quotes/'.$quote->id.'/materials/pdf', $headers)->assertUnauthorized();
+        }
+    }
+
+    public function test_materials_pdf_missing_and_overflow_identifiers_return_not_found(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+
+        foreach ([(Quote::query()->max('id') ?? 0) + 1, '9223372036854775808'] as $id) {
+            $this->getJson('/api/v1/quotes/'.$id.'/materials/pdf')->assertNotFound()
+                ->assertExactJson(['message' => __('quotes.not_found')]);
+        }
     }
 
     public function test_send_returns_a_public_pdf_link_that_opens_without_authentication(): void
