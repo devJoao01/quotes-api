@@ -77,7 +77,7 @@ class RedisConfigurationTest extends TestCase
         $job = new SendQuoteWhatsApp(
             '5541999991234', 'Redis test client', 'QUO-REDIS-TEST',
             'https://example.test/private-approval', now()->addHour()->toIso8601String(),
-            'gesto_de_servios_e_oramentos', 'pt_BR', null, 'https://example.test/private-pdf',
+            'orcamento_disponivel_pdf', 'pt_BR', null, 'https://example.test/private-pdf',
         );
         $queued = null;
 

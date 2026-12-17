@@ -47,7 +47,7 @@ class SendQuoteWhatsApp implements ShouldBeEncrypted, ShouldQueue
         }
 
         $parameters = ($this->pdfUrl ?? null) !== null
-            ? [$this->clientName, $this->pdfUrl]
+            ? [$this->clientName, $this->quoteNumber, $this->approvalUrl, $this->pdfUrl]
             : [$this->clientName, $this->quoteNumber, $this->approvalUrl];
 
         $messageId = $sender->sendTemplate($this->recipient, $this->template, $this->language, $parameters);

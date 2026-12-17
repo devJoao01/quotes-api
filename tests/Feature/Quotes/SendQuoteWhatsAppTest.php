@@ -107,7 +107,7 @@ class SendQuoteWhatsAppTest extends TestCase
                 && $job->approvalUrl === $response->json('data.approval_url')
                 && $job->pdfUrl === $response->json('data.pdf_url')
                 && $job->expiresAt === $response->json('data.expires_at')
-                && $job->template === 'gesto_de_servios_e_oramentos' && $job->language === 'pt_BR';
+                && $job->template === 'orcamento_disponivel_pdf' && $job->language === 'pt_BR';
         });
         Queue::assertPushed(SendQuoteWhatsApp::class, 1);
         Http::assertNothingSent();
@@ -200,10 +200,11 @@ class SendQuoteWhatsAppTest extends TestCase
         $job = $this->job();
         $job->handle($this->app->make(WhatsAppSenderContract::class));
         Http::assertSent(fn (Request $request): bool => $request['to'] === '5541999991234'
-            && $request['template']['name'] === 'gesto_de_servios_e_oramentos'
+            && $request['template']['name'] === 'orcamento_disponivel_pdf'
             && $request['template']['language']['code'] === 'pt_BR'
             && array_column($request['template']['components'][0]['parameters'], 'text') === [
-                'Cliente snapshot', 'https://quotes.example.test/shared-pdf',
+                'Cliente snapshot', 'QUO-TEST', 'https://quotes.example.test/approval',
+                'https://quotes.example.test/shared-pdf',
             ]);
         Http::assertSentCount(1);
         Log::shouldHaveReceived('info')->with('quotes.whatsapp.processing', [
@@ -280,7 +281,7 @@ class SendQuoteWhatsAppTest extends TestCase
 
     private function enableSending(): void
     {
-        config(['quotes.whatsapp.enabled' => true, 'quotes.whatsapp.pdf_template' => 'gesto_de_servios_e_oramentos']);
+        config(['quotes.whatsapp.enabled' => true, 'quotes.whatsapp.pdf_template' => 'orcamento_disponivel_pdf']);
         URL::forceRootUrl('https://quotes.example.test');
         URL::forceScheme('https');
     }
@@ -294,7 +295,7 @@ class SendQuoteWhatsAppTest extends TestCase
     {
         return new SendQuoteWhatsApp(
             '5541999991234', 'Cliente snapshot', 'QUO-TEST', 'https://quotes.example.test/approval',
-            $expiresAt ?? now()->addDay()->toIso8601String(), 'gesto_de_servios_e_oramentos', 'pt_BR',
+            $expiresAt ?? now()->addDay()->toIso8601String(), 'orcamento_disponivel_pdf', 'pt_BR',
             123, 'https://quotes.example.test/shared-pdf',
         );
     }

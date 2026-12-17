@@ -40,7 +40,7 @@ return static function (array $input): array {
         '5541999991234', 'Private test client', 'QUO-LOGS-'.$runId,
         'https://example.test/approval?signature=fake-private-signature-'.$runId,
         ($scenario === 'expired' ? now()->subMinute() : now()->addHour())->toIso8601String(),
-        'gesto_de_servios_e_oramentos', 'pt_BR', 123,
+        'orcamento_disponivel_pdf', 'pt_BR', 123,
         'https://example.test/shared-pdf?signature=fake-private-pdf-signature-'.$runId,
     );
     $errorType = null;

@@ -140,3 +140,157 @@ test('serviço de orçamento enfileira no Redis e o worker real registra falha s
         }
     }
 });
+
+test('envia o orçamento pelo Redis à Meta com template aprovado e confirma a entrega real', {
+    tag: ['@api', '@quotes', '@integration', '@queue', '@whatsapp', '@real-send'],
+}, async ({ playwright, request, baseURL, ownedUser }) => {
+    test.skip(process.env.PLAYWRIGHT_REAL_WHATSAPP_SEND !== 'true',
+        'Envio externo desativado. Defina PLAYWRIGHT_REAL_WHATSAPP_SEND=true para autorizar uma mensagem real.');
+    test.setTimeout(100_000);
+
+    const recipient = process.env.PLAYWRIGHT_WHATSAPP_TEST_RECIPIENT?.trim() ?? '';
+    expect(recipient, 'Configure o número internacional autorizado para o teste').toMatch(/^55\d{10,11}$/);
+    expect(recipient.endsWith('1708'), 'O teste está restrito ao número confirmado terminado em 1708').toBe(true);
+
+    const preflight = testDatabase('whatsapp-queue', { queueOperation: 'preflight' }, baseURL);
+    expect(preflight.connection).toBe('redis');
+    expect(preflight.enabled).toBe(true);
+    expect(preflight.template).toBe('orcamento_disponivel_pdf');
+    expect(preflight.pending_jobs, 'Não vou tocar em mensagens preexistentes na fila').toBe(0);
+    expect(preflight.worker_running, 'Não vou disputar a fila com outro worker').toBe(false);
+
+    const management = await playwright.request.newContext({ baseURL: 'http://localhost:4040' });
+    let publicOrigin;
+    try {
+        const response = await management.get('/api/tunnels');
+        expect(response.ok(), 'O painel local do ngrok deve estar disponível').toBe(true);
+        const tunnels = await response.json();
+        const publicURL = tunnels.tunnels?.find(tunnel => tunnel.proto === 'https')?.public_url;
+        expect(typeof publicURL).toBe('string');
+        const tunnel = new URL(publicURL);
+        expect(tunnel.protocol).toBe('https:');
+        expect(tunnel.hostname).toMatch(/\.ngrok-free\.dev$/);
+        publicOrigin = tunnel.origin;
+    } finally {
+        await management.dispose();
+    }
+
+    const login = await request.post('/api/v1/auth/login', {
+        data: { email: ownedUser.email, password: ownedUser.password },
+    });
+    expect(login.status()).toBe(200);
+    const token = (await login.json()).token;
+    expect(typeof token).toBe('string');
+    const headers = { Authorization: `Bearer ${token}` };
+    const publicRequest = await playwright.request.newContext({
+        baseURL: publicOrigin,
+        extraHTTPHeaders: {
+            Accept: 'application/json',
+            Authorization: `Bearer ${token}`,
+            'ngrok-skip-browser-warning': '1',
+        },
+        maxRedirects: 0,
+    });
+
+    const runId = randomUUID();
+    const clientPayload = {
+        ...makeClientData(),
+        name: `E2E Quote ${runId}`,
+        phone: recipient.slice(2),
+    };
+    let client;
+    let quote;
+    let messageAccepted = false;
+    let statusRecord;
+
+    try {
+        const clientResponse = await request.post('/api/v1/clients', { data: clientPayload, headers });
+        expect(clientResponse.status()).toBe(201);
+        client = (await clientResponse.json()).data;
+
+        const quoteResponse = await request.post('/api/v1/quotes', {
+            data: {
+                client_id: client.id,
+                service_address: 'Endereço do teste de envio real',
+                description: `Orçamento de teste de integração WhatsApp ${runId}`,
+                total_cents: 150000,
+                payment_terms: 'Condições informadas no teste de integração.',
+                items: [{ description: 'Serviço de teste de integração' }],
+            },
+            headers,
+        });
+        expect(quoteResponse.status()).toBe(201);
+        quote = (await quoteResponse.json()).data;
+
+        const sendResponse = await publicRequest.post(`/api/v1/quotes/${quote.id}/send`, {
+            data: { send_whatsapp: true, whatsapp_opt_in: true },
+        });
+        expect(sendResponse.status(), 'A API pública deve enfileirar o envio').toBe(200);
+        const send = (await sendResponse.json()).data;
+        expect(send.whatsapp_queued).toBe(true);
+        for (const field of ['approval_url', 'pdf_url']) {
+            const url = new URL(send[field]);
+            expect(url.origin, `${field} deve usar o domínio público ativo do ngrok`).toBe(publicOrigin);
+            expect(url.protocol).toBe('https:');
+            expect(url.searchParams.has('signature')).toBe(true);
+        }
+
+        const pdf = await publicRequest.get(send.pdf_url);
+        expect(pdf.status(), 'O PDF deve estar acessível pelo endereço público').toBe(200);
+        expect(pdf.headers()['content-type']).toContain('application/pdf');
+        expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
+
+        await expect.poll(() => testDatabase('whatsapp-queue', {
+            queueOperation: 'state', quoteNumber: quote.number,
+        }, baseURL)).toMatchObject({
+            pending_jobs: 1,
+            ready_jobs: 1,
+            delayed_jobs: 0,
+            reserved_jobs: 0,
+            queued_job_class: 'App\\Modules\\Quotes\\Jobs\\SendQuoteWhatsApp',
+            encrypted_payload: true,
+        });
+
+        const processing = testDatabase('whatsapp-queue', {
+            queueOperation: 'process',
+            realSend: true,
+            recipient,
+            origin: publicOrigin,
+            quoteVersionId: quote.versions[0].id,
+            quoteNumber: quote.number,
+        }, baseURL);
+        expect(processing.processed).toBe(true);
+        expect(processing.queue_empty).toBe(true);
+        expect(processing.accepted).toBe(true);
+        expect(processing.provider_message_id).toMatch(/^wamid\./);
+        messageAccepted = true;
+
+        await expect.poll(() => {
+            const { records } = testDatabase('whatsapp-webhook', {
+                webhookOperation: 'logs',
+                providerMessageId: processing.provider_message_id,
+            }, baseURL);
+            statusRecord = records.find(record => record.provider_message_id === processing.provider_message_id);
+            return statusRecord?.status ?? null;
+        }, { timeout: 75_000, intervals: [500, 1000, 2000] }).toMatch(/^(delivered|read|failed)$/);
+        expect(['delivered', 'read'], `A Meta reportou falha de entrega; códigos: ${(statusRecord.error_codes ?? []).join(', ')}`)
+            .toContain(statusRecord.status);
+    } finally {
+        if (quote) {
+            testDatabase('whatsapp-queue', { queueOperation: 'cleanup', quoteNumber: quote.number }, baseURL);
+        }
+        // Keep accepted quotes when delivery is unknown or successful so sent links remain valid.
+        if (quote && (!messageAccepted || statusRecord?.status === 'failed')) {
+            testDatabase('cleanup-approval-quote', {
+                client: { id: client.id, name: client.name, document: client.document, created_at: client.created_at },
+                quote: {
+                    id: quote.id, created_at: quote.created_at,
+                    version_id: quote.versions[0].id, version_created_at: quote.versions[0].created_at,
+                },
+            }, baseURL);
+            expect((await request.delete(`/api/v1/clients/${client.id}`, { headers })).status()).toBe(200);
+        }
+        await request.post('/api/v1/auth/logout', { headers });
+        await publicRequest.dispose();
+    }
+});

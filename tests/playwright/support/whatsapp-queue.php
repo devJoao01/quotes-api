@@ -36,6 +36,7 @@ function whatsappQueuePreflight(): array
         'enabled' => (bool) config('quotes.whatsapp.enabled'),
         'template_configured' => is_string(config('quotes.whatsapp.pdf_template'))
             && trim((string) config('quotes.whatsapp.pdf_template')) !== '',
+        'template' => config('quotes.whatsapp.pdf_template'),
         'pending_jobs' => array_sum(whatsappQueueMetrics()),
         'worker_running' => whatsappQueueWorkerRunning(),
     ];
@@ -118,6 +119,18 @@ function whatsappQueueProcess(array $input): array
         throw new InvalidArgumentException('An owned sent quote version is required to process the WhatsApp test job.');
     }
 
+    $realSend = ($input['realSend'] ?? false) === true;
+    if ($realSend) {
+        $expectedRecipient = getenv('PLAYWRIGHT_WHATSAPP_TEST_RECIPIENT');
+        $origin = $input['origin'] ?? null;
+        if (getenv('PLAYWRIGHT_REAL_WHATSAPP_SEND') !== 'true'
+            || ! is_string($expectedRecipient) || ! preg_match('/^55\d{10,11}$/D', $expectedRecipient)
+            || ($input['recipient'] ?? null) !== $expectedRecipient
+            || ! is_string($origin) || ! preg_match('~^https://[a-z0-9-]+\.ngrok-free\.dev$~D', $origin)) {
+            throw new LogicException('Real WhatsApp sending requires explicit local opt-in, the confirmed recipient and active HTTPS ngrok origin.');
+        }
+    }
+
     if (whatsappQueueWorkerRunning()) {
         throw new LogicException('A queue worker is already running; refusing to race the WhatsApp E2E job.');
     }
@@ -140,6 +153,31 @@ function whatsappQueueProcess(array $input): array
         throw new LogicException('The pending Redis job is not the expected encrypted WhatsApp job.');
     }
 
+    if ($realSend) {
+        $command = $payload['data']['command'] ?? null;
+        $serializedJob = is_string($command) ? Crypt::decryptString($command) : '';
+        $job = $serializedJob === '' ? null : unserialize($serializedJob, ['allowed_classes' => [SendQuoteWhatsApp::class]]);
+        if (is_string($job)
+            && str_starts_with($job, 'O:'.strlen(SendQuoteWhatsApp::class).':"'.SendQuoteWhatsApp::class.'":')) {
+            $job = unserialize($job, ['allowed_classes' => [SendQuoteWhatsApp::class]]);
+        }
+        $checks = [
+            'job_type' => $job instanceof SendQuoteWhatsApp,
+            'recipient' => $job instanceof SendQuoteWhatsApp && $job->recipient === $expectedRecipient,
+            'template' => $job instanceof SendQuoteWhatsApp && $job->template === config('quotes.whatsapp.pdf_template'),
+            'approval_https' => $job instanceof SendQuoteWhatsApp && parse_url($job->approvalUrl, PHP_URL_SCHEME) === 'https',
+            'approval_host' => $job instanceof SendQuoteWhatsApp
+                && parse_url($job->approvalUrl, PHP_URL_HOST) === parse_url($origin, PHP_URL_HOST),
+            'pdf_https' => $job instanceof SendQuoteWhatsApp && parse_url($job->pdfUrl, PHP_URL_SCHEME) === 'https',
+            'pdf_host' => $job instanceof SendQuoteWhatsApp
+                && parse_url($job->pdfUrl, PHP_URL_HOST) === parse_url($origin, PHP_URL_HOST),
+        ];
+        $failedChecks = array_keys(array_filter($checks, static fn (bool $passed): bool => ! $passed));
+        if ($failedChecks !== []) {
+            throw new LogicException('Real-send job guard failed checks: '.implode(', ', $failedChecks).'.');
+        }
+    }
+
     $failedTable = (string) config('queue.failed.table');
     $failedBefore = DB::table($failedTable)->where('uuid', $jobUuid)->exists();
     if ($failedBefore) {
@@ -152,8 +190,10 @@ function whatsappQueueProcess(array $input): array
     $errorType = null;
 
     try {
-        // Keep this process-local guard: the real worker executes the real job, but cannot call Meta.
-        config(['quotes.whatsapp.enabled' => false]);
+        // The default queue regression deliberately cannot call Meta. Only the separate, explicit real-send mode can.
+        if (! $realSend) {
+            config(['quotes.whatsapp.enabled' => false]);
+        }
         $exitCode = Artisan::call('queue:work', [
             'connection' => 'redis',
             '--queue' => 'whatsapp',
@@ -163,6 +203,17 @@ function whatsappQueueProcess(array $input): array
             '--no-interaction' => true,
         ]);
         $processed = $exitCode === Command::SUCCESS;
+
+        if ($realSend) {
+            $providerMessageId = whatsappQueueAcceptedMessageId($quoteNumber);
+
+            return [
+                'processed' => $processed,
+                'accepted' => $providerMessageId !== null,
+                'provider_message_id' => $providerMessageId,
+                'queue_empty' => array_sum(whatsappQueueMetrics()) === 0,
+            ];
+        }
 
         $failedJob = DB::table($failedTable)->where('uuid', $jobUuid)->first(['queue', 'exception']);
         $failedJobRecorded = $failedJob !== null && $failedJob->queue === 'whatsapp';
@@ -184,6 +235,32 @@ function whatsappQueueProcess(array $input): array
         DB::table($failedTable)->where('uuid', $jobUuid)->delete();
         whatsappQueueRemoveOwnedPayload($jobUuid, $messages[0]);
     }
+}
+
+function whatsappQueueAcceptedMessageId(string $quoteNumber): ?string
+{
+    foreach (whatsappQueueLogFiles() as $path) {
+        $file = new SplFileObject($path, 'r');
+        while (! $file->eof()) {
+            $line = $file->fgets();
+            if (! str_contains($line, 'quotes.whatsapp.accepted') || ! str_contains($line, $quoteNumber)) {
+                continue;
+            }
+
+            $jsonStart = strpos($line, '{');
+            if ($jsonStart === false) {
+                continue;
+            }
+
+            $context = json_decode(substr($line, $jsonStart), true);
+            $messageId = is_array($context) ? ($context['provider_message_id'] ?? null) : null;
+            if (is_string($messageId) && str_starts_with($messageId, 'wamid.')) {
+                return $messageId;
+            }
+        }
+    }
+
+    return null;
 }
 
 /** @param array<string, mixed> $input

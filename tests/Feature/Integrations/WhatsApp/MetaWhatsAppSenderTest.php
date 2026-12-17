@@ -30,17 +30,20 @@ class MetaWhatsAppSenderTest extends TestCase
         $sender = $this->app->make(WhatsAppSenderContract::class);
         $this->assertInstanceOf(MetaWhatsAppSender::class, $sender);
         $this->assertSame('wamid.fake', $sender->sendTemplate(
-            '5541999991234', 'orcamento_disponivel', 'pt_BR', ['Cliente', 'QUO-TEST', 'https://example.test/approval'],
+            '5541999991234', 'orcamento_disponivel_pdf', 'pt_BR', [
+                'Cliente', 'QUO-TEST', 'https://example.test/approval', 'https://example.test/quote.pdf',
+            ],
         ));
         Http::assertSent(fn (Request $request): bool => $request->url() === 'https://graph.facebook.com/v23.0/123456789/messages'
             && $request->method() === 'POST'
             && $request->data() === [
                 'messaging_product' => 'whatsapp', 'recipient_type' => 'individual', 'to' => '5541999991234',
                 'type' => 'template', 'template' => [
-                    'name' => 'orcamento_disponivel', 'language' => ['code' => 'pt_BR'],
+                    'name' => 'orcamento_disponivel_pdf', 'language' => ['code' => 'pt_BR'],
                     'components' => [['type' => 'body', 'parameters' => [
                         ['type' => 'text', 'text' => 'Cliente'], ['type' => 'text', 'text' => 'QUO-TEST'],
                         ['type' => 'text', 'text' => 'https://example.test/approval'],
+                        ['type' => 'text', 'text' => 'https://example.test/quote.pdf'],
                     ]]],
                 ],
             ]);

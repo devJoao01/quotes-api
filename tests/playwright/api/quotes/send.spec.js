@@ -195,7 +195,7 @@ test.describe('Link assinado de orçamento', { tag: ['@api', '@quotes'] }, () =>
         if (!prerequisites.enabled) {
             expectedError = 'O envio de orçamentos por WhatsApp ainda não está habilitado.';
         } else if (!prerequisites.pdf_template_configured) {
-            expectedError = 'Configure um modelo aprovado do WhatsApp com o nome do cliente e o link do PDF antes de enviar o orçamento.';
+            expectedError = 'Configure um modelo aprovado do WhatsApp com nome do cliente, número do orçamento e links de aprovação e PDF antes de enviar.';
         }
 
         await test.step('rejeitar o disparo sem publicar o orçamento', async () => {

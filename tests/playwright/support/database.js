@@ -12,11 +12,18 @@ export function testDatabase(operation, data = {}, baseURL = 'http://localhost:8
     }
 
     try {
-        const output = execFileSync('docker', [
+        const args = [
             '--host', 'unix:///var/run/docker.sock', 'compose',
             '--file', 'docker-compose.yml', '--project-name', 'service-quotes-api',
             '--env-file', '.env', 'exec', '-T', 'app', 'php', 'tests/playwright/support/database.php',
-        ], {
+        ];
+        for (const name of ['PLAYWRIGHT_REAL_WHATSAPP_SEND', 'PLAYWRIGHT_WHATSAPP_TEST_RECIPIENT']) {
+            if (process.env[name]) {
+                args.splice(-4, 0, '--env', `${name}=${process.env[name]}`);
+            }
+        }
+
+        const output = execFileSync('docker', args, {
             cwd: projectDirectory,
             env: Object.fromEntries(Object.entries(process.env)
                 .filter(([name]) => !/^(DOCKER_|COMPOSE_)/.test(name))),

@@ -47,12 +47,14 @@ function webhookSignature(array $input): array
 function webhookLogs(array $input): array
 {
     $runId = $input['runId'] ?? null;
-    if (! is_string($runId) || ! Str::isUuid($runId)) {
+    $providerMessageId = $input['providerMessageId'] ?? null;
+    if ((! is_string($runId) || ! Str::isUuid($runId))
+        && (! is_string($providerMessageId) || ! preg_match('/^wamid\.[A-Za-z0-9=_-]+$/D', $providerMessageId))) {
         throw new InvalidArgumentException('A unique webhook test run ID is required.');
     }
 
-    $prefix = 'wamid.e2e.'.$runId.'.';
-    $privateMarker = 'PRIVATE_WEBHOOK_PAYLOAD_'.$runId;
+    $prefix = is_string($runId) && Str::isUuid($runId) ? 'wamid.e2e.'.$runId.'.' : null;
+    $privateMarker = is_string($runId) ? 'PRIVATE_WEBHOOK_PAYLOAD_'.$runId : null;
     $logFiles = webhookLogFiles();
     if ($logFiles === []) {
         throw new LogicException('The configured application logger has no readable local file channel.');
@@ -65,7 +67,7 @@ function webhookLogs(array $input): array
         $file = new SplFileObject($path, 'r');
         while (! $file->eof()) {
             $line = $file->fgets();
-            if (str_contains($line, $privateMarker)) {
+            if ($privateMarker !== null && str_contains($line, $privateMarker)) {
                 $payloadMarkerLogged = true;
             }
 
@@ -80,7 +82,9 @@ function webhookLogs(array $input): array
 
             $context = json_decode(substr($line, $jsonStart), true);
             $messageId = is_array($context) ? ($context['provider_message_id'] ?? null) : null;
-            if (! is_string($messageId) || ! str_starts_with($messageId, $prefix)) {
+            if (! is_string($messageId)
+                || ($prefix !== null && ! str_starts_with($messageId, $prefix))
+                || (is_string($providerMessageId) && $messageId !== $providerMessageId)) {
                 continue;
             }
 
