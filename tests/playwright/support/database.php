@@ -42,6 +42,7 @@ $result = match ($input['operation'] ?? null) {
     'inventory' => inventory(),
     'whatsapp-send-prerequisites' => whatsappSendPrerequisites(),
     'whatsapp-webhook' => (require __DIR__.'/whatsapp-webhook.php')($input),
+    'whatsapp-queue' => (require __DIR__.'/whatsapp-queue.php')($input),
     'pdf-state' => pdfState($input),
     'whatsapp-logs' => (require __DIR__.'/whatsapp-logs.php')($input),
     default => throw new InvalidArgumentException('Unsupported test database operation.'),
