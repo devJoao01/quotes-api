@@ -15,9 +15,15 @@ test.describe('Telefones brasileiros', { tag: ['@api', '@clients'] }, () => {
             expect(persisted.status()).toBe(200);
             expect((await persisted.json()).data.phone).toBe(normalized);
 
-            const updated = await request.patch(`/api/v1/clients/${body.data.id}`, { data: { phone: input } });
+            const clientToUpdate = await clients.create({ phone: '2133335678' });
+            expect(clientToUpdate.phone).not.toBe(normalized);
+            const updated = await request.patch(`/api/v1/clients/${clientToUpdate.id}`, { data: { phone: input } });
             expect(updated.status()).toBe(200);
             expect((await updated.json()).data.phone).toBe(normalized);
+
+            const persistedUpdate = await request.get(`/api/v1/clients/${clientToUpdate.id}`);
+            expect(persistedUpdate.status()).toBe(200);
+            expect((await persistedUpdate.json()).data.phone).toBe(normalized);
         });
     }
 

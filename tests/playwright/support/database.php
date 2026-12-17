@@ -40,12 +40,24 @@ $result = match ($input['operation'] ?? null) {
     'cleanup-quotes' => cleanupQuotes($input),
     'cleanup-approval-quote' => cleanupApprovalQuote($input),
     'inventory' => inventory(),
+    'whatsapp-send-prerequisites' => whatsappSendPrerequisites(),
     'pdf-state' => pdfState($input),
     'whatsapp-logs' => (require __DIR__.'/whatsapp-logs.php')($input),
     default => throw new InvalidArgumentException('Unsupported test database operation.'),
 };
 
 echo json_encode($result, JSON_THROW_ON_ERROR);
+
+/** @return array{enabled: bool, pdf_template_configured: bool} */
+function whatsappSendPrerequisites(): array
+{
+    $template = config('quotes.whatsapp.pdf_template');
+
+    return [
+        'enabled' => (bool) config('quotes.whatsapp.enabled'),
+        'pdf_template_configured' => is_string($template) && trim($template) !== '',
+    ];
+}
 
 /** @param array<string, mixed> $input
  * @return array<string, mixed>

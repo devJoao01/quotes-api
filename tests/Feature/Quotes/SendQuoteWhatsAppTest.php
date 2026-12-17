@@ -62,7 +62,7 @@ class SendQuoteWhatsAppTest extends TestCase
     {
         $version = $this->draft();
         $this->postJson('/api/v1/quotes/'.$version->quote_id.'/send', $this->sendPayload())
-            ->assertUnprocessable()->assertJsonValidationErrors('send_whatsapp');
+            ->assertUnprocessable()->assertJsonPath('errors.send_whatsapp.0', __('quotes.whatsapp_disabled'));
         $this->assertSame('draft', $version->fresh()->status);
         Queue::assertNothingPushed();
         Http::assertNothingSent();
@@ -81,12 +81,13 @@ class SendQuoteWhatsAppTest extends TestCase
     public function test_local_link_is_not_queued_for_a_customer(): void
     {
         $version = $this->draft();
-        config(['quotes.whatsapp.enabled' => true]);
+        config(['quotes.whatsapp.enabled' => true, 'quotes.whatsapp.pdf_template' => 'orcamento_teste']);
         URL::forceRootUrl('http://localhost:8082');
         $this->postJson('/api/v1/quotes/'.$version->quote_id.'/send', $this->sendPayload())
-            ->assertUnprocessable()->assertJsonValidationErrors('send_whatsapp');
+            ->assertUnprocessable()->assertJsonPath('errors.send_whatsapp.0', __('quotes.whatsapp_public_link_required'));
         $this->assertSame('draft', $version->fresh()->status);
         Queue::assertNothingPushed();
+        Http::assertNothingSent();
     }
 
     public function test_requested_send_queues_an_encrypted_snapshot_job_after_commit(): void

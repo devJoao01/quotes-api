@@ -73,20 +73,78 @@ test.describe('GET /api/v1/quotes', { tag: ['@api', '@quotes'] }, () => {
         }
     });
 
-    test('lista resumos com paginação padrão e ordenação decrescente por criação e ID', async ({ request }) => {
-        const response = await request.get('/api/v1/quotes');
-        expect(response.status()).toBe(200);
-        const body = await response.json();
-        expect(body.message).toBe('Orçamentos consultados com sucesso.');
-        expect(body.meta).toMatchObject({ per_page: 15, current_page: 1 });
-        expect(body.data).toHaveLength(Math.min(body.meta.total, 15));
-        for (const quote of body.data) {
-            expect(quote).not.toHaveProperty('versions');
+    test('lista resumos com paginação padrão e ordenação decrescente por criação e ID', async ({ request, quoteClient }) => {
+        test.setTimeout(90_000);
+
+        const ownedQuotes = [];
+        for (let index = 0; index < 16; index++) {
+            const creation = await request.post('/api/v1/quotes', {
+                data: {
+                    client_id: quoteClient.id,
+                    service_address: 'Rua das Flores, 123, Curitiba - PR',
+                    description: `Paginação de orçamentos ${index}`,
+                    total_cents: 150000,
+                },
+                maxRedirects: 0,
+            });
+            expect(creation.status()).toBe(201);
+            const created = await creation.json();
+            expect(created.message).toBe('Orçamento cadastrado com sucesso.');
+            const { versions, ...summary } = created.data;
+            expect(versions).toHaveLength(1);
+            ownedQuotes.push(summary);
         }
-        const sorted = [...body.data].sort((a, b) => (
+
+        const byCreationAndIdDescending = (a, b) => (
             Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id
-        ));
-        expect(body.data).toEqual(sorted);
+        );
+        const ownedIds = new Set(ownedQuotes.map(quote => quote.id));
+        const observedOwnedQuotes = [];
+        const observedIds = new Set();
+        let previousQuote = null;
+        let page = 1;
+        let path = '/api/v1/quotes';
+
+        while (path) {
+            const response = await request.get(path);
+            expect(response.status()).toBe(200);
+            const body = await response.json();
+            expect(body.message).toBe('Orçamentos consultados com sucesso.');
+            expect(body.meta).toMatchObject({ per_page: 15, current_page: page });
+            expect(body.meta.total).toBeGreaterThanOrEqual(ownedQuotes.length);
+            expect(body.data).toHaveLength(Math.min(15, body.meta.total - (page - 1) * 15));
+            expect(body.data.length).toBeGreaterThan(0);
+            if (page === 1) {
+                expect(body.links.prev).toBeNull();
+                expect(body.links.next).toEqual(expect.any(String));
+            }
+
+            for (const quote of body.data) {
+                expect(quote).not.toHaveProperty('versions');
+                expect(observedIds.has(quote.id)).toBe(false);
+                observedIds.add(quote.id);
+                if (previousQuote) {
+                    expect(byCreationAndIdDescending(previousQuote, quote)).toBeLessThanOrEqual(0);
+                }
+                previousQuote = quote;
+                if (ownedIds.has(quote.id)) {
+                    observedOwnedQuotes.push(quote);
+                }
+            }
+
+            if (body.links.next === null) {
+                expect(body.meta.last_page).toBe(page);
+                break;
+            }
+
+            const next = new URL(body.links.next);
+            expect(next.pathname).toBe('/api/v1/quotes');
+            expect(next.searchParams.get('page')).toBe(String(page + 1));
+            path = `${next.pathname}${next.search}`;
+            page++;
+        }
+
+        expect(observedOwnedQuotes).toEqual([...ownedQuotes].sort(byCreationAndIdDescending));
     });
 });
 

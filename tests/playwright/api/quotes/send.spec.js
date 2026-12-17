@@ -102,8 +102,23 @@ test.describe('Link assinado de orçamento', { tag: ['@api', '@quotes'] }, () =>
                 expect(state('restore').restored).toBe(true);
             }
         });
+    });
 
-        if (process.env.PLAYWRIGHT_PUBLIC_BASE_URL) {
+    test.describe('PDF por HTTPS externo', () => {
+        test.skip(!process.env.PLAYWRIGHT_PUBLIC_BASE_URL, 'Defina PLAYWRIGHT_PUBLIC_BASE_URL para disponibilizar o túnel HTTPS externo (ngrok).');
+
+        test('abre o PDF pelo HTTPS real do ngrok sem login e rejeita assinatura em origem forjada', async ({ request, authenticatedRequest, approvalQuote, quoteClient, baseURL }) => {
+            const path = `/api/v1/quotes/${approvalQuote.id}`;
+            const send = await authenticatedRequest.post(`${path}/send`, { data: { send_whatsapp: false } });
+            expect(send.status()).toBe(200);
+            const sent = await send.json();
+            expect(sent.data.whatsapp_queued).toBe(false);
+            const identity = {
+                client: { id: quoteClient.id, name: quoteClient.name, document: quoteClient.document, created_at: quoteClient.created_at },
+                quote: { id: approvalQuote.id, created_at: approvalQuote.created_at,
+                    version_id: approvalQuote.versions[0].id, version_created_at: approvalQuote.versions[0].created_at },
+            };
+
             await test.step('abrir o PDF pelo HTTPS real do ngrok sem login', async () => {
                 const { url } = testDatabase('pdf-state', {
                     ...identity, action: 'public-link', origin: process.env.PLAYWRIGHT_PUBLIC_BASE_URL,
@@ -123,7 +138,7 @@ test.describe('Link assinado de orçamento', { tag: ['@api', '@quotes'] }, () =>
                     headers: { 'X-Forwarded-Proto': 'https' },
                 })).status()).toBe(200);
             });
-        }
+        });
     });
 
     test('sem autenticação não gera link nem muda o rascunho', async ({ request, authenticatedRequest, approvalQuote }) => {
@@ -169,8 +184,19 @@ test.describe('Link assinado de orçamento', { tag: ['@api', '@quotes'] }, () =>
         expect((await read.json()).data).toEqual(approvalQuote);
     });
 
-    test('com integração desativada mantém o rascunho e permite envio manual posterior', async ({ authenticatedRequest, approvalQuote }) => {
+    test('bloqueia o envio pelo endereço local, preserva o rascunho e permite envio manual posterior', async ({ authenticatedRequest, approvalQuote, baseURL }) => {
         const path = `/api/v1/quotes/${approvalQuote.id}`;
+        const prerequisites = testDatabase('whatsapp-send-prerequisites', {}, baseURL);
+        expect(typeof prerequisites.enabled).toBe('boolean');
+        expect(typeof prerequisites.pdf_template_configured).toBe('boolean');
+        expect(new URL(baseURL).protocol).toBe('http:');
+
+        let expectedError = 'Configure um endereço HTTPS público antes de enviar o link pelo WhatsApp.';
+        if (!prerequisites.enabled) {
+            expectedError = 'O envio de orçamentos por WhatsApp ainda não está habilitado.';
+        } else if (!prerequisites.pdf_template_configured) {
+            expectedError = 'Configure um modelo aprovado do WhatsApp com o nome do cliente e o link do PDF antes de enviar o orçamento.';
+        }
 
         await test.step('rejeitar o disparo sem publicar o orçamento', async () => {
             const response = await authenticatedRequest.post(`${path}/send`, {
@@ -178,11 +204,10 @@ test.describe('Link assinado de orçamento', { tag: ['@api', '@quotes'] }, () =>
             });
             expect(response.status()).toBe(422);
             const body = await response.json();
-            expect(body.errors.send_whatsapp).toEqual([
-                'O envio de orçamentos por WhatsApp ainda não está habilitado.',
-            ]);
+            expect(body.errors.send_whatsapp).toEqual([expectedError]);
             expect(body).not.toHaveProperty('data.approval_url');
             expect(body).not.toHaveProperty('data.pdf_url');
+            expect(body).not.toHaveProperty('data.whatsapp_queued');
             const read = await authenticatedRequest.get(path);
             expect(read.status()).toBe(200);
             expect((await read.json()).data).toEqual(approvalQuote);

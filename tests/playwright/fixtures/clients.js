@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { test as base, expect } from '@playwright/test';
+import { testDatabase } from '../support/database.js';
 
 export function makeClientData() {
     const identifier = randomUUID();
@@ -62,7 +63,14 @@ function requestHeaders(headers = {}, token) {
 export const test = base.extend({
     auth: [true, { option: true }],
 
-    apiToken: [async ({ playwright }, use, workerInfo) => {
+    _testEnvironment: [async ({}, use, workerInfo) => {
+        const { baseURL } = workerInfo.project.use;
+        assertLocalEnvironment(baseURL);
+        testDatabase('inventory', {}, baseURL);
+        await use(new URL(baseURL).href);
+    }, { scope: 'worker' }],
+
+    apiToken: [async ({ playwright, _testEnvironment }, use, workerInfo) => {
         const { baseURL, extraHTTPHeaders } = workerInfo.project.use;
         assertLocalEnvironment(baseURL);
 
@@ -111,8 +119,11 @@ export const test = base.extend({
         }
     }, { scope: 'worker' }],
 
-    _localEnvironment: [async ({ baseURL }, use) => {
+    _localEnvironment: [async ({ baseURL, _testEnvironment }, use) => {
         assertLocalEnvironment(baseURL);
+        if (new URL(baseURL).href !== _testEnvironment) {
+            throw new Error('A origem HTTP do teste deve corresponder ao ambiente validado pelo worker.');
+        }
         await use();
     }, { auto: true }],
 
@@ -128,7 +139,7 @@ export const test = base.extend({
         await use(auth ? httpCredentials : undefined);
     },
 
-    request: async ({ playwright, baseURL, extraHTTPHeaders, storageState, httpCredentials }, use) => {
+    request: async ({ playwright, baseURL, extraHTTPHeaders, storageState, httpCredentials, _localEnvironment }, use) => {
         assertLocalEnvironment(baseURL);
         const context = await playwright.request.newContext({
             baseURL,
