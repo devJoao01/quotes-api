@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('quote_id')->index()->constrained()->restrictOnDelete();
             $table->string('name');
-            $table->text('description')->nullable();
+            $table->decimal('quantity', 10, 2)->default(1);
             $table->string('image_key')->nullable();
             $table->timestampsTz();
         });

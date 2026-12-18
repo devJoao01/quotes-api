@@ -13,6 +13,7 @@
         "laravel/scout": "^11.11",
         "laravel/tinker": "^3.0",
         "laravellegends/pt-br-validator": "^13.0",
+        "league/flysystem-aws-s3-v3": "^3.35",
         "propaganistas/laravel-phone": "^6.1"
     },
     "require-dev": {
