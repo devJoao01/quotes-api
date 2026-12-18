@@ -1,5 +1,6 @@
 <?php
 
+use App\Integrations\Storage\Providers\StorageServiceProvider;
 use App\Integrations\WhatsApp\Providers\WhatsAppServiceProvider;
 use App\Modules\Auth\Providers\AuthServiceProvider;
 use App\Modules\Clients\Providers\ClientsServiceProvider;
@@ -12,4 +13,5 @@ return [
     ClientsServiceProvider::class,
     QuotesServiceProvider::class,
     WhatsAppServiceProvider::class,
+    StorageServiceProvider::class,
 ];

@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable([
     'quote_id',
     'name',
-    'description',
+    'quantity',
     'image_key',
 ])]
 #[UseFactory(QuoteMaterialFactory::class)]
@@ -29,6 +29,7 @@ class QuoteMaterial extends Model
     {
         return [
             'quote_id' => 'integer',
+            'quantity' => 'decimal:2',
         ];
     }
 
