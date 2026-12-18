@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { testDatabase } from '../../support/database.js';
 
-test('webhook WhatsApp: verifica handshake e recebe callbacks assinados com status reais da API', {
+test('webhook WhatsApp: verifica handshake e processa callbacks assinados no formato da Meta', {
     tag: ['@api', '@integration', '@webhook'],
 }, async ({ request, baseURL }) => {
     const runId = randomUUID();
@@ -35,6 +35,9 @@ test('webhook WhatsApp: verifica handshake e recebe callbacks assinados com stat
         status,
         timestamp,
         recipient_id: '10000000000',
+        ...(status === 'read' ? {
+            pricing: { billable: true, pricing_model: 'PMP', category: 'utility', type: 'regular' },
+        } : {}),
         ...(status === 'failed' ? { errors: [{ code: 131047, title: 'Re-engagement message' }] } : {}),
     }));
     const privateMarker = `PRIVATE_WEBHOOK_PAYLOAD_${runId}`;
@@ -97,5 +100,5 @@ test('webhook WhatsApp: verifica handshake e recebe callbacks assinados com stat
     await expect.poll(() => testDatabase('whatsapp-webhook', { webhookOperation: 'logs', runId }, baseURL), {
         timeout: 15_000,
         intervals: [250, 500, 1000],
-    }).toMatchObject({ records: expectedRecords, payload_marker_logged: false });
+    }).toMatchObject({ records: expectedRecords, payload_marker_logged: false, pricing_logged: false });
 });

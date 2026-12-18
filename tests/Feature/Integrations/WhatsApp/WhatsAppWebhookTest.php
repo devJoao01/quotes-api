@@ -201,6 +201,12 @@ class WhatsAppWebhookTest extends TestCase
                     'statuses' => [[
                         'id' => 'wamid.fake-message', 'status' => $status, 'timestamp' => '1760000000',
                         'recipient_id' => '5541999991234',
+                        'pricing' => [
+                            'billable' => true,
+                            'pricing_model' => 'PMP',
+                            'category' => 'utility',
+                            'type' => 'regular',
+                        ],
                         'errors' => [['code' => 131047, 'message' => 'Private fake-app-secret error']],
                     ]],
                 ],

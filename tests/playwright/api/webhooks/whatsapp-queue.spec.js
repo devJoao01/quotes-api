@@ -141,12 +141,14 @@ test('serviço de orçamento enfileira no Redis e o worker real registra falha s
     }
 });
 
+test.describe('envio real de WhatsApp', () => {
+    test.skip(process.env.PLAYWRIGHT_REAL_WHATSAPP_SEND !== 'true',
+        'Envio externo desativado. Defina PLAYWRIGHT_REAL_WHATSAPP_SEND=true para autorizar uma mensagem real.');
+
 test('envia o orçamento pelo Redis à Meta com template aprovado e confirma a entrega real', {
     tag: ['@api', '@quotes', '@integration', '@queue', '@whatsapp', '@real-send'],
 }, async ({ playwright, request, baseURL, ownedUser }) => {
-    test.skip(process.env.PLAYWRIGHT_REAL_WHATSAPP_SEND !== 'true',
-        'Envio externo desativado. Defina PLAYWRIGHT_REAL_WHATSAPP_SEND=true para autorizar uma mensagem real.');
-    test.setTimeout(100_000);
+    test.setTimeout(240_000);
 
     const recipient = process.env.PLAYWRIGHT_WHATSAPP_TEST_RECIPIENT?.trim() ?? '';
     expect(recipient, 'Configure o número internacional autorizado para o teste').toMatch(/^55\d{10,11}$/);
@@ -201,6 +203,8 @@ test('envia o orçamento pelo Redis à Meta com template aprovado e confirma a e
     let client;
     let quote;
     let messageAccepted = false;
+    let messageDispatchStarted = false;
+    let messageAcceptanceKnown = false;
     let statusRecord;
 
     try {
@@ -251,6 +255,7 @@ test('envia o orçamento pelo Redis à Meta com template aprovado e confirma a e
             encrypted_payload: true,
         });
 
+        messageDispatchStarted = true;
         const processing = testDatabase('whatsapp-queue', {
             queueOperation: 'process',
             realSend: true,
@@ -259,38 +264,71 @@ test('envia o orçamento pelo Redis à Meta com template aprovado e confirma a e
             quoteVersionId: quote.versions[0].id,
             quoteNumber: quote.number,
         }, baseURL);
+        messageAccepted = processing.accepted === true;
+        messageAcceptanceKnown = processing.accepted === true;
         expect(processing.processed).toBe(true);
         expect(processing.queue_empty).toBe(true);
         expect(processing.accepted).toBe(true);
         expect(processing.provider_message_id).toMatch(/^wamid\./);
-        messageAccepted = true;
 
         await expect.poll(() => {
             const { records } = testDatabase('whatsapp-webhook', {
                 webhookOperation: 'logs',
                 providerMessageId: processing.provider_message_id,
             }, baseURL);
-            statusRecord = records.find(record => record.provider_message_id === processing.provider_message_id);
+            const messageEvents = records.filter(record => record.provider_message_id === processing.provider_message_id);
+            const statusPriority = { sent: 0, delivered: 1, read: 2, failed: 3 };
+            statusRecord = messageEvents.reduce((latest, event) => {
+                if (!latest) return event;
+
+                const timestampDifference = Number(event.provider_timestamp) - Number(latest.provider_timestamp);
+                return timestampDifference > 0
+                    || (timestampDifference === 0 && (statusPriority[event.status] ?? -1) > (statusPriority[latest.status] ?? -1))
+                    ? event
+                    : latest;
+            }, undefined);
             return statusRecord?.status ?? null;
-        }, { timeout: 75_000, intervals: [500, 1000, 2000] }).toMatch(/^(delivered|read|failed)$/);
+        }, {
+            message: `Aguardar status terminal do webhook para ${processing.provider_message_id}`,
+            timeout: 180_000,
+            intervals: [1000, 2000, 5000],
+        }).toMatch(/^(delivered|read|failed)$/);
         expect(['delivered', 'read'], `A Meta reportou falha de entrega; códigos: ${(statusRecord.error_codes ?? []).join(', ')}`)
             .toContain(statusRecord.status);
     } finally {
-        if (quote) {
-            testDatabase('whatsapp-queue', { queueOperation: 'cleanup', quoteNumber: quote.number }, baseURL);
+        // A lost worker response makes acceptance unknowable; preserve the quote and client for investigation.
+        const preserveQuote = (messageAccepted && statusRecord?.status !== 'failed')
+            || (messageDispatchStarted && !messageAcceptanceKnown);
+
+        try {
+            if (quote) {
+                testDatabase('whatsapp-queue', { queueOperation: 'cleanup', quoteNumber: quote.number }, baseURL);
+            }
+        } finally {
+            try {
+                if (quote && !preserveQuote) {
+                    testDatabase('cleanup-approval-quote', {
+                        client: { id: client.id, name: client.name, document: client.document, created_at: client.created_at },
+                        quote: {
+                            id: quote.id, created_at: quote.created_at,
+                            version_id: quote.versions[0].id, version_created_at: quote.versions[0].created_at,
+                        },
+                    }, baseURL);
+                }
+            } finally {
+                try {
+                    if (client && !preserveQuote) {
+                        expect((await request.delete(`/api/v1/clients/${client.id}`, { headers })).status()).toBe(200);
+                    }
+                } finally {
+                    try {
+                        await request.post('/api/v1/auth/logout', { headers });
+                    } finally {
+                        await publicRequest.dispose();
+                    }
+                }
+            }
         }
-        // Keep accepted quotes when delivery is unknown or successful so sent links remain valid.
-        if (quote && (!messageAccepted || statusRecord?.status === 'failed')) {
-            testDatabase('cleanup-approval-quote', {
-                client: { id: client.id, name: client.name, document: client.document, created_at: client.created_at },
-                quote: {
-                    id: quote.id, created_at: quote.created_at,
-                    version_id: quote.versions[0].id, version_created_at: quote.versions[0].created_at,
-                },
-            }, baseURL);
-            expect((await request.delete(`/api/v1/clients/${client.id}`, { headers })).status()).toBe(200);
-        }
-        await request.post('/api/v1/auth/logout', { headers });
-        await publicRequest.dispose();
     }
+});
 });

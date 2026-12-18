@@ -42,7 +42,7 @@ function webhookSignature(array $input): array
 }
 
 /** @param array<string, mixed> $input
- * @return array{records: list<array{provider_message_id: string, status: string, provider_timestamp: string, error_codes?: list<int>}>, payload_marker_logged: bool}
+ * @return array{records: list<array{provider_message_id: string, status: string, provider_timestamp: string, level: string, error_codes?: list<int>}>, payload_marker_logged: bool, pricing_logged: bool}
  */
 function webhookLogs(array $input): array
 {
@@ -62,8 +62,9 @@ function webhookLogs(array $input): array
 
     $records = [];
     $payloadMarkerLogged = false;
+    $pricingLogged = false;
 
-    foreach (webhookLogFiles() as $path) {
+    foreach ($logFiles as $path) {
         $file = new SplFileObject($path, 'r');
         while (! $file->eof()) {
             $line = $file->fgets();
@@ -88,6 +89,10 @@ function webhookLogs(array $input): array
                 continue;
             }
 
+            if (array_key_exists('pricing', $context)) {
+                $pricingLogged = true;
+            }
+
             if (! is_string($context['status'] ?? null) || ! is_string($context['provider_timestamp'] ?? null)) {
                 continue;
             }
@@ -105,7 +110,7 @@ function webhookLogs(array $input): array
         }
     }
 
-    return ['records' => $records, 'payload_marker_logged' => $payloadMarkerLogged];
+    return ['records' => $records, 'payload_marker_logged' => $payloadMarkerLogged, 'pricing_logged' => $pricingLogged];
 }
 
 /** @return list<string> */
