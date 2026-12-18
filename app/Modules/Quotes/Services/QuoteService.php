@@ -121,14 +121,6 @@ class QuoteService
         return Pdf::loadView('quotes.pdf', ['quote' => $quote, 'version' => $version]);
     }
 
-    public function materialsPdf(Quote $quote): PdfDocument
-    {
-        return Pdf::loadView('quotes.materials', [
-            'quote' => $quote,
-            'materials' => $this->quoteRepository->materials($quote),
-        ]);
-    }
-
     public function sharedPdf(Quote $quote, int $versionId): PdfDocument
     {
         $version = $this->quoteRepository->findPublishedVersionWithItems($quote, $versionId);

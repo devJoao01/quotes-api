@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace Tests\Feature\Quotes;
 
 use App\Modules\Auth\Models\User;
+use App\Modules\Materials\Models\QuoteMaterial;
+use App\Modules\Materials\Services\MaterialsService;
 use App\Modules\Quotes\Models\Quote;
 use App\Modules\Quotes\Models\QuoteCancellation;
 use App\Modules\Quotes\Models\QuoteItem;
-use App\Modules\Quotes\Models\QuoteMaterial;
 use App\Modules\Quotes\Models\QuoteVersion;
 use App\Modules\Quotes\Services\QuoteService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -53,7 +54,7 @@ class DownloadQuotePdfTest extends TestCase
         QuoteMaterial::factory()->for($quote)->create(['name' => 'Segundo material', 'description' => null]);
         QuoteMaterial::factory()->create(['name' => 'Material de outro orçamento']);
 
-        $document = $this->app->make(QuoteService::class)->materialsPdf($quote)->getDomPDF()->getDom();
+        $document = $this->app->make(MaterialsService::class)->pdfForQuote($quote)->getDomPDF()->getDom();
         $text = $document->textContent;
 
         $this->assertStringContainsString($quote->number, $text);
@@ -73,7 +74,7 @@ class DownloadQuotePdfTest extends TestCase
 
         $this->getJson('/api/v1/quotes/'.$quote->id.'/materials/pdf')
             ->assertOk()->assertHeader('Content-Type', 'application/pdf');
-        $text = $this->app->make(QuoteService::class)->materialsPdf($quote)->getDomPDF()->getDom()->textContent;
+        $text = $this->app->make(MaterialsService::class)->pdfForQuote($quote)->getDomPDF()->getDom()->textContent;
         $this->assertStringContainsString('Nenhum material informado.', $text);
         $this->assertSame(0, $quote->materials()->count());
     }

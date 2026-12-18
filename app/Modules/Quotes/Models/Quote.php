@@ -5,6 +5,7 @@ namespace App\Modules\Quotes\Models;
 use App\Modules\Clients\Models\Client;
 use App\Modules\Finance\Models\Expense;
 use App\Modules\Finance\Models\Receipt;
+use App\Modules\Materials\Models\QuoteMaterial;
 use Database\Factories\QuoteFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;

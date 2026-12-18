@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Quotes\Repositories;
 
 use App\Modules\Quotes\Models\Quote;
-use App\Modules\Quotes\Models\QuoteMaterial;
 use App\Modules\Quotes\Models\QuoteVersion;
 use App\Modules\Quotes\Repositories\Contracts\QuoteRepositoryContract;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class QuoteRepository implements QuoteRepositoryContract
@@ -90,12 +88,6 @@ class QuoteRepository implements QuoteRepositoryContract
         return $quote->versions()->with(['items' => function (HasMany $items): void {
             $items->orderBy('position')->orderBy('id');
         }])->orderByDesc('version_number')->first();
-    }
-
-    /** @return Collection<int, QuoteMaterial> */
-    public function materials(Quote $quote): Collection
-    {
-        return $quote->materials()->orderBy('id')->get();
     }
 
     public function delete(Quote $quote): void

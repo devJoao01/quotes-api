@@ -39,11 +39,6 @@ Route::get('quotes/{quote}/pdf', [QuoteController::class, 'pdf'])
     ->whereNumber('quote')
     ->name('quotes.pdf');
 
-Route::get('quotes/{quote}/materials/pdf', [QuoteController::class, 'materialsPdf'])
-    ->middleware('auth:sanctum')
-    ->whereNumber('quote')
-    ->name('quotes.materials.pdf');
-
 Route::post('quotes/{quote}/send', [QuoteController::class, 'send'])
     ->middleware('auth:sanctum')->whereNumber('quote')->name('quotes.send');
 

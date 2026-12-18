@@ -2,8 +2,8 @@
 
 namespace Database\Factories;
 
+use App\Modules\Materials\Models\QuoteMaterial;
 use App\Modules\Quotes\Models\Quote;
-use App\Modules\Quotes\Models\QuoteMaterial;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 

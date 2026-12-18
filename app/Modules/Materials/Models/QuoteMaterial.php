@@ -1,7 +1,10 @@
 <?php
 
-namespace App\Modules\Quotes\Models;
+declare(strict_types=1);
 
+namespace App\Modules\Materials\Models;
+
+use App\Modules\Quotes\Models\Quote;
 use Database\Factories\QuoteMaterialFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
