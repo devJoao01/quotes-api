@@ -6,10 +6,12 @@ namespace App\Modules\Materials\Models;
 
 use App\Modules\Quotes\Models\Quote;
 use Database\Factories\QuoteMaterialFactory;
+use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
@@ -37,5 +39,18 @@ class QuoteMaterial extends Model
     public function quote(): BelongsTo
     {
         return $this->belongsTo(Quote::class);
+    }
+
+    public function resolveRouteBindingQuery(mixed $query, mixed $value, mixed $field = null): Builder
+    {
+        $identifier = filter_var(ltrim((string) $value, '0'), FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1, 'max_range' => PHP_INT_MAX],
+        ]);
+
+        if ($identifier === false) {
+            throw (new ModelNotFoundException)->setModel(self::class, [$value]);
+        }
+
+        return parent::resolveRouteBindingQuery($query, $identifier, $field);
     }
 }

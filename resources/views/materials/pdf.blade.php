@@ -12,12 +12,12 @@
 
     @if ($materials->isNotEmpty())
         <table class="data-table">
-            <colgroup><col style="width: 8%;"><col style="width: 30%;"><col style="width: 62%;"></colgroup>
+            <colgroup><col style="width: 8%;"><col style="width: 72%;"><col style="width: 20%;"></colgroup>
             <thead>
                 <tr>
                     <th class="position">Item</th>
                     <th class="material-name">Material</th>
-                    <th>Descrição</th>
+                    <th>Quantidade</th>
                 </tr>
             </thead>
             <tbody>
@@ -25,7 +25,7 @@
                     <tr>
                         <td class="position">{{ $loop->iteration }}</td>
                         <td class="multiline">{{ $material->name }}</td>
-                        <td class="multiline">{{ $material->description ?? 'Não informada' }}</td>
+                        <td>{{ number_format((float) $material->quantity, 2, ',', '.') }}</td>
                     </tr>
                 @endforeach
             </tbody>

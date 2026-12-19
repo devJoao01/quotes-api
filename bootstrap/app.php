@@ -1,8 +1,10 @@
 <?php
 
 use App\Integrations\Sinpres\Exceptions\SinpresRequestException;
+use App\Integrations\Storage\Exceptions\FileStorageException;
 use App\Modules\Auth\Exceptions\InvalidCredentialsException;
 use App\Modules\Clients\Models\Client;
+use App\Modules\Materials\Models\QuoteMaterial;
 use App\Modules\Quotes\Models\Quote;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
@@ -29,6 +31,12 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontReport([InvalidCredentialsException::class]);
+
+        $exceptions->render(function (FileStorageException $exception, Request $request): ?JsonResponse {
+            return $request->is('api/*')
+                ? response()->json(['message' => __('materials.storage_unavailable')], 503)
+                : null;
+        });
 
         $exceptions->render(function (SinpresRequestException $exception, Request $request): ?JsonResponse {
             if (! $request->is('api/*')) {
@@ -58,6 +66,7 @@ return Application::configure(basePath: dirname(__DIR__))
             $message = match ($previous->getModel()) {
                 Client::class => 'clients.not_found',
                 Quote::class => 'quotes.not_found',
+                QuoteMaterial::class => 'materials.not_found',
                 default => null,
             };
 

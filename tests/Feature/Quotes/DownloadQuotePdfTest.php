@@ -50,8 +50,8 @@ class DownloadQuotePdfTest extends TestCase
     public function test_materials_pdf_only_contains_the_quotes_materials_and_escapes_their_content(): void
     {
         $quote = Quote::factory()->create();
-        QuoteMaterial::factory()->for($quote)->create(['name' => 'Primeiro material', 'description' => '<script>material</script>']);
-        QuoteMaterial::factory()->for($quote)->create(['name' => 'Segundo material', 'description' => null]);
+        QuoteMaterial::factory()->for($quote)->create(['name' => 'Primeiro material <script>material</script>', 'quantity' => '2.50']);
+        QuoteMaterial::factory()->for($quote)->create(['name' => 'Segundo material', 'quantity' => '1.00']);
         QuoteMaterial::factory()->create(['name' => 'Material de outro orçamento']);
 
         $document = $this->app->make(MaterialsService::class)->pdfForQuote($quote)->getDomPDF()->getDom();
@@ -61,7 +61,9 @@ class DownloadQuotePdfTest extends TestCase
         $this->assertStringContainsString('Primeiro material', $text);
         $this->assertStringContainsString('Segundo material', $text);
         $this->assertStringContainsString('<script>material</script>', $text);
-        $this->assertStringContainsString('Não informada', $text);
+        $this->assertStringContainsString('Quantidade', $text);
+        $this->assertStringContainsString('2,50', $text);
+        $this->assertStringContainsString('1,00', $text);
         $this->assertStringNotContainsString('Material de outro orçamento', $text);
         $this->assertSame(0, $document->getElementsByTagName('script')->length);
         $this->assertLessThan(strpos($text, 'Segundo material'), strpos($text, 'Primeiro material'));

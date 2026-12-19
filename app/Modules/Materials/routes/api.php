@@ -22,3 +22,8 @@ Route::get('quotes/{quote}/materials/pdf', [MaterialsController::class, 'pdfForQ
     ->middleware('auth:sanctum')
     ->whereNumber('quote')
     ->name('quotes.materials.pdf');
+
+Route::middleware('auth:sanctum')->scopeBindings()->group(function (): void {
+    Route::apiResource('quotes.materials', MaterialsController::class)
+        ->where(['quote' => '[0-9]+', 'material' => '[0-9]+']);
+});

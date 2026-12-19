@@ -25,7 +25,7 @@ class QuoteMaterialFactory extends Factory
         return [
             'quote_id' => Quote::factory(),
             'name' => fake()->words(3, true),
-            'description' => fake()->sentence(),
+            'quantity' => fake()->randomFloat(2, 0.01, 100),
             'image_key' => null,
         ];
     }
