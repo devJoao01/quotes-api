@@ -9,9 +9,11 @@ use App\Integrations\Storage\Exceptions\FileStorageException;
 use App\Modules\Materials\Models\QuoteMaterial;
 use App\Modules\Materials\Repositories\Contracts\MaterialsRepositoryContract;
 use App\Modules\Quotes\Models\Quote;
+use App\Modules\Quotes\Repositories\Contracts\QuoteRepositoryContract;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as PdfDocument;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +25,7 @@ class MaterialsService
     public function __construct(
         private readonly MaterialsRepositoryContract $materialsRepository,
         private readonly FileStorageContract $fileStorage,
+        private readonly QuoteRepositoryContract $quoteRepository,
     ) {}
 
     /**
@@ -118,5 +121,21 @@ class MaterialsService
             'quote' => $quote,
             'materials' => $this->materialsRepository->forQuote($quote),
         ]);
+    }
+
+    public function sharedPdf(Quote $quote, int $versionId): PdfDocument
+    {
+        $version = $this->quoteRepository->findPublishedVersionWithItems($quote, $versionId);
+
+        if ($quote->cancellation_exists || $version === null) {
+            throw (new ModelNotFoundException)->setModel(Quote::class, [$quote->getKey()]);
+        }
+
+        $materials = $this->materialsRepository->forQuote($quote);
+        if ($materials->isEmpty()) {
+            throw (new ModelNotFoundException)->setModel(QuoteMaterial::class, [$quote->getKey()]);
+        }
+
+        return Pdf::loadView('materials.pdf', ['quote' => $quote, 'version' => $version, 'materials' => $materials]);
     }
 }

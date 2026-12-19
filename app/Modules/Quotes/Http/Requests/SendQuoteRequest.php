@@ -25,6 +25,7 @@ class SendQuoteRequest extends FormRequest
     {
         return [
             'send_whatsapp' => ['sometimes', 'boolean'],
+            'include_materials' => ['sometimes', 'boolean'],
             'whatsapp_opt_in' => ['accepted_if:send_whatsapp,true'],
         ];
     }
@@ -32,6 +33,6 @@ class SendQuoteRequest extends FormRequest
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return ['send_whatsapp' => 'envio por WhatsApp', 'whatsapp_opt_in' => 'autorização de contato pelo WhatsApp'];
+        return ['send_whatsapp' => 'envio por WhatsApp', 'whatsapp_opt_in' => 'autorização de contato pelo WhatsApp', 'include_materials' => 'inclusão da lista de materiais'];
     }
 }

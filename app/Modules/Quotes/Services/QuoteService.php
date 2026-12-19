@@ -44,10 +44,10 @@ class QuoteService
         return $this->quoteRepository->loadDetails($quote);
     }
 
-    /** @return array{approval_url: string, pdf_url: string, expires_at: string, whatsapp_queued: bool} */
-    public function send(Quote $quote, bool $sendWhatsApp = false): array
+    /** @return array{approval_url: string, pdf_url: string, materials_pdf_url: string|null, expires_at: string, whatsapp_queued: bool} */
+    public function send(Quote $quote, bool $sendWhatsApp = false, bool $includeMaterials = true): array
     {
-        return DB::transaction(function () use ($quote, $sendWhatsApp): array {
+        return DB::transaction(function () use ($quote, $sendWhatsApp, $includeMaterials): array {
             $quote = $this->quoteRepository->lockForUpdate($quote);
             $version = $this->quoteRepository->latestVersionForUpdate($quote);
 
@@ -63,16 +63,20 @@ class QuoteService
             $parameters = ['quote' => $quote->getKey(), 'version' => $version->getKey()];
             $approvalUrl = URL::temporarySignedRoute('quotes.approval', $expiresAt, $parameters);
             $pdfUrl = URL::temporarySignedRoute('quotes.shared-pdf', $expiresAt, $parameters);
+            $materialsPdfUrl = $includeMaterials && $quote->materials_exists
+                ? URL::temporarySignedRoute('quotes.materials.shared-pdf', $expiresAt, $parameters)
+                : null;
 
             $this->quoteRepository->markAsSent($quote, $version);
 
             if ($sendWhatsApp) {
-                $this->quoteWhatsAppService->queue($quote, $version, $approvalUrl, $pdfUrl, $expiresAt->toIso8601String());
+                $this->quoteWhatsAppService->queue($quote, $version, $approvalUrl, $pdfUrl, $expiresAt->toIso8601String(), $materialsPdfUrl);
             }
 
             return [
                 'approval_url' => $approvalUrl,
                 'pdf_url' => $pdfUrl,
+                'materials_pdf_url' => $materialsPdfUrl,
                 'expires_at' => $expiresAt->toIso8601String(),
                 'whatsapp_queued' => $sendWhatsApp,
             ];

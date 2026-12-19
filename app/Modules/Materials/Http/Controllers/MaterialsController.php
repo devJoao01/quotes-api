@@ -6,6 +6,7 @@ namespace App\Modules\Materials\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Materials\Http\Requests\IndexMaterialRequest;
+use App\Modules\Materials\Http\Requests\SharedMaterialsPdfRequest;
 use App\Modules\Materials\Http\Requests\StoreMaterialRequest;
 use App\Modules\Materials\Http\Requests\UpdateMaterialRequest;
 use App\Modules\Materials\Http\Resources\MaterialResource;
@@ -60,5 +61,11 @@ class MaterialsController extends Controller
     {
         return $this->materialsService->pdfForQuote($quote)
             ->download('materiais-orcamento-'.$quote->id.'.pdf');
+    }
+
+    public function sharedPdf(SharedMaterialsPdfRequest $request, Quote $quote): Response
+    {
+        return $this->materialsService->sharedPdf($quote, (int) $request->validated('version'))
+            ->stream('materiais-orcamento-'.$quote->id.'.pdf');
     }
 }

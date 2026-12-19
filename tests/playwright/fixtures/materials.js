@@ -4,6 +4,9 @@ import { makeClientData } from './clients.js';
 import { testDatabase } from '../support/database.js';
 
 export const test = base.extend({
+    allowQuoteSharing: [false, { option: true }],
+    allowQuoteDecision: [false, { option: true }],
+
     ownedRequest: async ({ playwright, baseURL }, use) => {
         const identity = testDatabase('provision-user', { runId: randomUUID(), password: randomUUID() + randomUUID() }, baseURL);
         let request;
@@ -22,12 +25,15 @@ export const test = base.extend({
         }
     },
 
-    ownedQuote: async ({ ownedRequest }, use) => {
+    ownedQuote: async ({ ownedRequest, baseURL, allowQuoteSharing, allowQuoteDecision }, use) => {
         let client;
         let quote;
+        let quoteIdentity;
         const materialIds = new Set();
         try {
-            const clientResponse = await ownedRequest.post('/api/v1/clients', { data: makeClientData() });
+            const clientResponse = await ownedRequest.post('/api/v1/clients', { data: {
+                ...makeClientData(), name: `E2E Quote ${randomUUID()}`,
+            } });
             expect(clientResponse.status()).toBe(201);
             client = (await clientResponse.json()).data;
             const quoteResponse = await ownedRequest.post('/api/v1/quotes', {
@@ -35,6 +41,10 @@ export const test = base.extend({
             });
             expect(quoteResponse.status()).toBe(201);
             quote = (await quoteResponse.json()).data;
+            quoteIdentity = Object.freeze({
+                id: quote.id, created_at: quote.created_at,
+                version_id: quote.versions[0].id, version_created_at: quote.versions[0].created_at,
+            });
             const path = `/api/v1/quotes/${quote.id}/materials`;
             const create = async options => {
                 const response = await ownedRequest.post(path, options);
@@ -50,7 +60,14 @@ export const test = base.extend({
                     const response = await ownedRequest.delete(`/api/v1/quotes/${quote.id}/materials/${id}`);
                     expect([200, 404], 'Limpar somente material criado nesta execução').toContain(response.status());
                 }
-                expect((await ownedRequest.delete(`/api/v1/quotes/${quote.id}`)).status()).toBe(200);
+                if (allowQuoteSharing) {
+                    expect(testDatabase('cleanup-approval-quote', {
+                        client: { id: client.id, name: client.name, document: client.document, created_at: client.created_at },
+                        quote: quoteIdentity, allowDecision: allowQuoteDecision,
+                    }, baseURL).deleted).toBe(true);
+                } else {
+                    expect((await ownedRequest.delete(`/api/v1/quotes/${quote.id}`)).status()).toBe(200);
+                }
                 expect((await ownedRequest.get(`/api/v1/quotes/${quote.id}`)).status()).toBe(404);
             }
             if (client) {

@@ -24,7 +24,7 @@ class QuoteRepository implements QuoteRepositoryContract
 
     public function lockForUpdate(Quote $quote): Quote
     {
-        return $quote->refreshForUpdate()->loadExists('cancellation');
+        return $quote->refreshForUpdate()->loadExists(['cancellation', 'materials']);
     }
 
     public function latestVersionForUpdate(Quote $quote): ?QuoteVersion

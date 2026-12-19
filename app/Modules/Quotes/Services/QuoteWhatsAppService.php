@@ -14,15 +14,16 @@ use Propaganistas\LaravelPhone\PhoneNumber;
 
 class QuoteWhatsAppService
 {
-    public function queue(Quote $quote, QuoteVersion $version, string $approvalUrl, string $pdfUrl, string $expiresAt): void
+    public function queue(Quote $quote, QuoteVersion $version, string $approvalUrl, string $pdfUrl, string $expiresAt, ?string $materialsPdfUrl = null): void
     {
         if (! config('quotes.whatsapp.enabled')) {
             throw ValidationException::withMessages(['send_whatsapp' => __('quotes.whatsapp_disabled')]);
         }
 
-        $template = config('quotes.whatsapp.pdf_template');
+        $template = config($materialsPdfUrl === null ? 'quotes.whatsapp.pdf_template' : 'quotes.whatsapp.materials_template');
         if (! is_string($template) || trim($template) === '') {
-            throw ValidationException::withMessages(['send_whatsapp' => __('quotes.whatsapp_pdf_template_required')]);
+            throw ValidationException::withMessages(['send_whatsapp' => __($materialsPdfUrl === null
+                ? 'quotes.whatsapp_pdf_template_required' : 'quotes.whatsapp_materials_template_required')]);
         }
 
         if (parse_url($approvalUrl, PHP_URL_SCHEME) !== 'https'
@@ -45,6 +46,7 @@ class QuoteWhatsAppService
             config('quotes.whatsapp.language'),
             $version->getKey(),
             $pdfUrl,
+            $materialsPdfUrl,
         );
     }
 }

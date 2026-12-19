@@ -64,7 +64,7 @@ class QuoteController extends Controller
     public function send(SendQuoteRequest $request, Quote $quote): JsonResponse
     {
         return response()->json([
-            'data' => $this->quoteService->send($quote, $request->boolean('send_whatsapp')),
+            'data' => $this->quoteService->send($quote, $request->boolean('send_whatsapp'), $request->boolean('include_materials', true)),
             'message' => __('quotes.sent'),
         ]);
     }

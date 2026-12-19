@@ -23,6 +23,10 @@ Route::get('quotes/{quote}/materials/pdf', [MaterialsController::class, 'pdfForQ
     ->whereNumber('quote')
     ->name('quotes.materials.pdf');
 
+Route::get('quotes/{quote}/materials/shared-pdf', [MaterialsController::class, 'sharedPdf'])
+    ->middleware(['signed', 'throttle:60,1', 'cache.headers:private;no_store'])
+    ->whereNumber('quote')->name('quotes.materials.shared-pdf');
+
 Route::middleware('auth:sanctum')->scopeBindings()->group(function (): void {
     Route::apiResource('quotes.materials', MaterialsController::class)
         ->where(['quote' => '[0-9]+', 'material' => '[0-9]+']);
