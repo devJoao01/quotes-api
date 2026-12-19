@@ -1,5 +1,6 @@
 <?php
 
+use App\Integrations\Sinpres\Providers\SinpresServiceProvider;
 use App\Integrations\Storage\Providers\StorageServiceProvider;
 use App\Integrations\WhatsApp\Providers\WhatsAppServiceProvider;
 use App\Modules\Auth\Providers\AuthServiceProvider;
@@ -14,4 +15,5 @@ return [
     QuotesServiceProvider::class,
     WhatsAppServiceProvider::class,
     StorageServiceProvider::class,
+    SinpresServiceProvider::class,
 ];

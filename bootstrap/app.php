@@ -1,5 +1,6 @@
 <?php
 
+use App\Integrations\Sinpres\Exceptions\SinpresRequestException;
 use App\Modules\Auth\Exceptions\InvalidCredentialsException;
 use App\Modules\Clients\Models\Client;
 use App\Modules\Quotes\Models\Quote;
@@ -28,6 +29,16 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontReport([InvalidCredentialsException::class]);
+
+        $exceptions->render(function (SinpresRequestException $exception, Request $request): ?JsonResponse {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            $headers = $exception->retryAfter === null ? [] : ['Retry-After' => (string) $exception->retryAfter];
+
+            return response()->json(['message' => __('materials.catalog_unavailable')], 503, $headers);
+        });
 
         $exceptions->render(function (InvalidCredentialsException $exception, Request $request): ?JsonResponse {
             if (! $request->is('api/*')) {

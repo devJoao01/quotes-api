@@ -14,6 +14,13 @@ return [
     |
     */
 
+    'sinpres' => [
+        'base_url' => env('SINPRES_BASE_URL', 'https://api.sinpres.com.br'),
+        'connect_timeout' => 5,
+        'timeout' => 15,
+        'cache_ttl' => (int) env('SINPRES_CACHE_TTL', 300),
+    ],
+
     'whatsapp' => [
         'access_token' => env('WHATSAPP_ACCESS_TOKEN'),
         'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
