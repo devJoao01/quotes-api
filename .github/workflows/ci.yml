@@ -33,6 +33,49 @@ jobs:
             --build-arg "gid=$(id -g)" \
             --tag service-quotes-ci .
 
+      - name: Validar manifesto e lock do Composer sem scripts ou plugins
+        run: |
+          docker run --rm --network none \
+            --volume "${GITHUB_WORKSPACE}:/var/www:ro" \
+            --entrypoint composer \
+            service-quotes-ci \
+            --no-scripts --no-plugins --no-interaction validate --strict
+
+      - name: Conferir sintaxe dos arquivos PHP rastreados sem executar a aplicação
+        shell: bash
+        run: |
+          set -euo pipefail
+          git ls-files -z -- '*.php' artisan \
+            ':(exclude)*.blade.php' \
+            ':(exclude)vendor/**' \
+            ':(exclude)node_modules/**' \
+            ':(exclude)storage/**' \
+            ':(exclude)bootstrap/cache/**' \
+            ':(exclude)build/**' \
+            ':(exclude)dist/**' \
+            ':(exclude)coverage/**' \
+            ':(exclude)public/build/**' \
+            ':(exclude)test-results/**' \
+            ':(exclude)playwright-report/**' |
+            docker run --rm --interactive --network none \
+              --volume "${GITHUB_WORKSPACE}:/var/www:ro" \
+              --entrypoint bash \
+              service-quotes-ci -euo pipefail -c '
+                lint_status=0
+                lint_count=0
+                while IFS= read -r -d "" php_file; do
+                  lint_count=$((lint_count + 1))
+                  if ! php -l "./$php_file"; then
+                    lint_status=1
+                  fi
+                done
+                if [ "$lint_count" -eq 0 ]; then
+                  printf "Nenhum arquivo PHP rastreado encontrado.\n" >&2
+                  exit 1
+                fi
+                exit "$lint_status"
+              '
+
       - name: Instalar dependências sem executar scripts ou plugins
         run: |
           docker run --rm \

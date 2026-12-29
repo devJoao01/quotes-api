@@ -1,0 +1,150 @@
+name: API - Fluxos críticos
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    name: Playwright API local
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    env:
+      CI: 'true'
+      COMPOSE_PROJECT_NAME: service-quotes-api
+      COMPOSE_FILE: docker-compose.yml:.github/compose.ci.yml
+      PLAYWRIGHT_BASE_URL: http://127.0.0.1:8082
+      PLAYWRIGHT_EMAIL: test@example.com
+      PLAYWRIGHT_PASSWORD: password
+      PLAYWRIGHT_API_TOKEN: ''
+      PLAYWRIGHT_REAL_SINPRES: 'false'
+      PLAYWRIGHT_REAL_R2: 'false'
+      PLAYWRIGHT_REAL_WHATSAPP_SEND: 'false'
+      PLAYWRIGHT_WHATSAPP_TEST_RECIPIENT: ''
+      PLAYWRIGHT_PUBLIC_BASE_URL: ''
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Preparar ambiente sintético no runner descartável
+        id: environment
+        run: |
+          test "${GITHUB_ACTIONS:-}" = true
+          test ! -e .env
+          test ! -e .env.testing
+          sed \
+            -e 's/^DB_DATABASE=service_quotes_ci$/DB_DATABASE=service_quotes/' \
+            -e 's/^DB_USERNAME=service_quotes_ci$/DB_USERNAME=service_quotes/' \
+            -e 's/^LOG_CHANNEL=stderr$/LOG_CHANNEL=single/' \
+            -e 's/^WHATSAPP_PHONE_NUMBER_ID=$/WHATSAPP_PHONE_NUMBER_ID=123456789/' \
+            -e 's/^WHATSAPP_APP_SECRET=$/WHATSAPP_APP_SECRET=ci-only-fake-webhook-secret/' \
+            -e 's/^WHATSAPP_WEBHOOK_VERIFY_TOKEN=$/WHATSAPP_WEBHOOK_VERIFY_TOKEN=ci-only-fake-webhook-verify-token/' \
+            .github/ci.env > .env
+          printf '\nDOCKER_UID=%s\nDOCKER_GID=%s\n' "$(id -u)" "$(id -g)" >> .env
+          printf '%s\n' \
+            'services:' \
+            '  app:' \
+            '    env_file: !override' \
+            '      - .env' \
+            '    command: ["php-fpm", "-d", "memory_limit=512M"]' \
+            > "$RUNNER_TEMP/compose.api.yml"
+          export COMPOSE_FILE="${COMPOSE_FILE}:$RUNNER_TEMP/compose.api.yml"
+          printf 'COMPOSE_FILE=%s\n' "$COMPOSE_FILE" >> "$GITHUB_ENV"
+          mkdir -p storage/fonts storage/logs
+          touch storage/logs/laravel.log
+          docker compose config --quiet
+
+      - name: Instalar dependências dos testes de API
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends poppler-utils
+
+      - name: Construir aplicação e instalar dependências PHP sem scripts ou plugins
+        run: |
+          docker compose build app
+          docker compose create --no-build --no-deps app
+          app_container="$(docker compose ps --all --quiet app)"
+          test -n "$app_container"
+          app_image="$(docker inspect --format '{{.Image}}' "$app_container")"
+          docker run --rm \
+            --volume "${GITHUB_WORKSPACE}:/var/www" \
+            "$app_image" \
+            composer install --prefer-dist --no-interaction --no-progress --no-scripts --no-plugins
+
+      - name: Iniciar serviços locais e preparar somente o banco novo de CI
+        run: |
+          docker compose up --detach --no-build --wait --wait-timeout 120 database redis app
+          tables="$(docker compose exec -T database psql \
+            --username=service_quotes --dbname=service_quotes \
+            --tuples-only --no-align \
+            --command="SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public';")"
+          test "$tables" = 0
+          docker compose exec -T app php artisan migrate --no-interaction
+          docker compose exec -T app php artisan db:seed --no-interaction
+          docker compose up --detach --no-build --wait --wait-timeout 120 nginx
+
+      - name: Confirmar isolamento da aplicação e guards dos testes
+        run: |
+          app_container="$(docker compose ps --quiet app)"
+          test -n "$app_container"
+          networks="$(docker inspect --format '{{range $name, $network := .NetworkSettings.Networks}}{{$name}}{{println}}{{end}}' "$app_container")"
+          test -n "$networks"
+          while IFS= read -r network; do
+            test "$(docker network inspect --format '{{.Internal}}' "$network")" = true
+          done <<< "$networks"
+          node --input-type=module <<'JS'
+          import { testDatabase } from './tests/playwright/support/database.js';
+          testDatabase('inventory', {}, process.env.PLAYWRIGHT_BASE_URL);
+          JS
+
+      - name: Executar somente fluxos críticos locais, sem integrações reais
+        run: |
+          npm run test:api -- \
+            tests/playwright/api/auth/session.spec.js \
+            tests/playwright/api/clients/create.spec.js \
+            tests/playwright/api/clients/read.spec.js \
+            tests/playwright/api/clients/update.spec.js \
+            tests/playwright/api/clients/delete.spec.js \
+            tests/playwright/api/quotes/create.spec.js \
+            tests/playwright/api/quotes/update.spec.js \
+            tests/playwright/api/quotes/delete.spec.js \
+            tests/playwright/api/quotes/workflow.spec.js \
+            tests/playwright/api/materials/workflow.spec.js \
+            tests/playwright/api/webhooks/whatsapp.spec.js \
+            --workers=1 --retries=0 --reporter=line --trace=off
+
+      - name: Informar o limite de cobertura desta suíte
+        if: ${{ always() }}
+        run: |
+          echo 'Esta suíte crítica não executa as matrizes de bigint de clients/identifier-boundaries e quotes/show; a pendência conhecida permanece aberta.'
+          echo 'Integrações reais, túnel ngrok e envio de WhatsApp não fazem parte deste job.'
+
+      - name: Encerrar serviços e remover somente volumes descartáveis de CI
+        if: ${{ always() && steps.environment.outcome == 'success' }}
+        run: |
+          test "${GITHUB_ACTIONS:-}" = true
+          docker compose down --volumes --remove-orphans --timeout 10

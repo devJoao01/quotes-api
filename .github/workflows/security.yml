@@ -1,0 +1,75 @@
+name: Security - Dependências
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  composer-audit:
+    name: Composer audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Preparar PHP 8.4 e Composer com o Dockerfile do projeto
+        run: |
+          docker build \
+            --build-arg "uid=$(id -u)" \
+            --build-arg "gid=$(id -g)" \
+            --tag service-quotes-security .
+
+      - name: Auditar dependências PHP do lockfile sem scripts ou plugins
+        run: |
+          docker run --rm \
+            --volume "${GITHUB_WORKSPACE}:/var/www" \
+            service-quotes-security \
+            composer --no-interaction --no-plugins --no-scripts \
+              audit --locked --abandoned=fail
+
+  npm-audit:
+    name: npm audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Instalar dependências JavaScript sem executar scripts
+        run: |
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            --volume "${GITHUB_WORKSPACE}:/var/www" \
+            --workdir /var/www \
+            node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 \
+            npm ci --ignore-scripts --no-audit --no-fund \
+              --include=dev --include=optional --cache /tmp/npm-cache
+
+      - name: Auditar dependências JavaScript incluindo desenvolvimento e opcionais
+        run: |
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            --volume "${GITHUB_WORKSPACE}:/var/www" \
+            --workdir /var/www \
+            node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 \
+            npm audit --ignore-scripts --package-lock-only \
+              --include=dev --include=optional --audit-level=low --cache /tmp/npm-cache

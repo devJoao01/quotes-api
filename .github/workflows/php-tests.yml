@@ -1,0 +1,92 @@
+name: CI - Testes PHP
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php-tests:
+    name: PHPUnit Unit e Feature
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      COMPOSE_PROJECT_NAME: service-quotes-php-${{ github.run_id }}-${{ github.run_attempt }}
+      COMPOSE_FILE: docker-compose.yml:.github/compose.ci.yml
+      CI_APP_IMAGE: service-quotes-php:${{ github.run_id }}-${{ github.run_attempt }}
+
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Preparar configuração exclusiva da CI
+        run: |
+          test "$GITHUB_ACTIONS" = true
+          test ! -e .env
+          test ! -e .env.testing
+          printf 'DOCKER_UID=%s\nDOCKER_GID=%s\n' "$(id -u)" "$(id -g)" >> "$GITHUB_ENV"
+          docker compose --env-file .github/ci.env config --quiet
+
+      - name: Construir PHP 8.4 com as extensões do projeto
+        run: docker compose --env-file .github/ci.env build app
+
+      - name: Instalar dependências antes de iniciar a rede interna
+        run: |
+          docker run --rm \
+            --user "${DOCKER_UID}:${DOCKER_GID}" \
+            --env-file .github/ci.env \
+            --volume "${GITHUB_WORKSPACE}:/var/www" \
+            "$CI_APP_IMAGE" \
+            composer install --prefer-dist --no-interaction --no-progress --no-scripts --no-plugins
+
+      - name: Iniciar PostgreSQL e Redis descartáveis com a aplicação isolada
+        run: |
+          docker compose --env-file .github/ci.env up --detach --wait --wait-timeout 120 database redis app
+          docker compose --env-file .github/ci.env exec -T app mkdir -p storage/fonts storage/framework/testing
+
+      - name: Preparar esquema vazio exclusivo desta execução
+        run: |
+          docker compose --env-file .github/ci.env exec -T app php -r '
+            require "vendor/autoload.php";
+            $app = require "bootstrap/app.php";
+            $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+            $db = Illuminate\Support\Facades\DB::connection();
+            if (! $app->environment("testing")
+                || $db->getDriverName() !== "pgsql"
+                || $db->getConfig("host") !== "database"
+                || $db->getDatabaseName() !== "service_quotes_ci"
+                || $db->selectOne("SELECT current_database() AS name")->name !== "service_quotes_ci"
+                || (int) $db->selectOne("SELECT COUNT(*) AS count FROM information_schema.tables WHERE table_schema = current_schema()")->count !== 0) {
+                throw new LogicException("Schema setup requires an empty, isolated CI PostgreSQL database in testing.");
+            }
+          '
+          docker compose --env-file .github/ci.env exec -T app php artisan migrate --no-interaction
+
+      - name: Executar PHPUnit Unit e Feature preservando os guards
+        run: |
+          status=0
+          docker compose --env-file .github/ci.env exec -T app \
+            php -d memory_limit=512M vendor/bin/phpunit --testsuite Unit,Feature --no-coverage \
+            --log-junit storage/logs/phpunit-junit.xml \
+            > storage/logs/phpunit.log 2>&1 || status=$?
+          tail -n 80 storage/logs/phpunit.log
+          exit "$status"
+
+      - name: Mostrar logs quando houver falha
+        if: failure()
+        run: docker compose --env-file .github/ci.env logs --no-color --tail 100 app database redis
+
+      - name: Remover somente os recursos descartáveis desta execução
+        if: always()
+        run: docker compose --env-file .github/ci.env down --volumes --remove-orphans
