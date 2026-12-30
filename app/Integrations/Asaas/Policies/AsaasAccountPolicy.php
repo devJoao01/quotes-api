@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Integrations\Asaas\Policies;
+
+use App\Integrations\Asaas\Models\AsaasAccount;
+use App\Modules\Auth\Models\User;
+use Illuminate\Auth\Access\Response;
+
+class AsaasAccountPolicy
+{
+    public function delete(User $user, AsaasAccount $asaasAccount): Response
+    {
+        return $asaasAccount->user()->whereKey($user->getKey())->exists()
+            ? Response::allow()
+            : Response::denyAsNotFound();
+    }
+}

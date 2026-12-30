@@ -1,0 +1,39 @@
+<?php
+
+namespace App\Integrations\Asaas\Models;
+
+use App\Integrations\Asaas\Policies\AsaasAccountPolicy;
+use App\Modules\Auth\Models\User;
+use Database\Factories\AsaasAccountFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+#[Fillable(['environment', 'agency', 'account', 'account_digit', 'api_key', 'connection_version', 'verified_at', 'disconnected_at'])]
+#[Hidden(['api_key'])]
+#[UseFactory(AsaasAccountFactory::class)]
+#[UsePolicy(AsaasAccountPolicy::class)]
+class AsaasAccount extends Model
+{
+    /** @use HasFactory<AsaasAccountFactory> */
+    use HasFactory;
+
+    protected function casts(): array
+    {
+        return [
+            'api_key' => 'encrypted',
+            'verified_at' => 'immutable_datetime',
+            'disconnected_at' => 'immutable_datetime',
+        ];
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+}
