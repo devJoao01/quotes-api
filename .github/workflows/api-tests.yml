@@ -86,7 +86,7 @@ jobs:
       - name: Construir aplicação e instalar dependências PHP sem scripts ou plugins
         run: |
           docker compose build app
-          docker compose create --no-build --no-deps app
+          docker compose create --no-build app
           app_container="$(docker compose ps --all --quiet app)"
           test -n "$app_container"
           app_image="$(docker inspect --format '{{.Image}}' "$app_container")"

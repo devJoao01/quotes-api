@@ -54,7 +54,7 @@ class ServiceQuotesSchemaTest extends TestCase
             'id', 'quote_version_id', 'description', 'position', 'created_at', 'updated_at',
         ], Schema::getColumnListing('quote_items'));
         $this->assertEqualsCanonicalizing([
-            'id', 'quote_id', 'name', 'description', 'image_key', 'created_at', 'updated_at',
+            'id', 'quote_id', 'name', 'quantity', 'image_key', 'created_at', 'updated_at',
         ], Schema::getColumnListing('quote_materials'));
     }
 
