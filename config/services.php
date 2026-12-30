@@ -14,6 +14,14 @@ return [
     |
     */
 
+    'asaas' => [
+        'base_url' => env('ASAAS_BASE_URL', 'https://api-sandbox.asaas.com/v3'),
+        'api_key' => env('ASAAS_API_KEY'),
+        'user_agent' => env('ASAAS_USER_AGENT', 'ServiceQuotesAPI'),
+        'connect_timeout' => (int) env('ASAAS_CONNECT_TIMEOUT', 5),
+        'timeout' => (int) env('ASAAS_TIMEOUT', 20),
+    ],
+
     'sinpres' => [
         'base_url' => env('SINPRES_BASE_URL', 'https://api.sinpres.com.br'),
         'connect_timeout' => 5,
