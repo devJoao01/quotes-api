@@ -24,9 +24,7 @@ class R2FileStorage implements FileStorageContract
             throw new FileStorageException('store');
         }
 
-        if ($key === false) {
-            throw new FileStorageException('store');
-        }
+        throw_if($key === false, FileStorageException::class, 'store');
 
         return $key;
     }
@@ -39,9 +37,7 @@ class R2FileStorage implements FileStorageContract
             throw new FileStorageException('read');
         }
 
-        if ($contents === null) {
-            throw new FileStorageException('read');
-        }
+        throw_if($contents === null, FileStorageException::class, 'read');
 
         return $contents;
     }
@@ -63,9 +59,7 @@ class R2FileStorage implements FileStorageContract
             throw new FileStorageException('delete');
         }
 
-        if (! $deleted) {
-            throw new FileStorageException('delete');
-        }
+        throw_unless($deleted, FileStorageException::class, 'delete');
     }
 
     public function temporaryUrl(string $key, DateTimeInterface $expiresAt): string
