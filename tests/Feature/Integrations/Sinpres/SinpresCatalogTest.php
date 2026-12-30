@@ -99,6 +99,7 @@ class SinpresCatalogTest extends TestCase
             'empty list' => [[], []],
             'unique units' => [['KG', 'M2', 'UN', 'M3/H', 'KG.M', 'UN-DIA'], ['KG', 'M2', 'UN', 'M3/H', 'KG.M', 'UN-DIA']],
             'duplicates' => [['KG', 'M2', 'KG'], ['KG', 'M2']],
+            'numeric strings remain distinct' => [['0', '00', '0'], ['0', '00']],
         ];
     }
 
@@ -231,14 +232,37 @@ class SinpresCatalogTest extends TestCase
             'units malformed JSON' => ['units', '{invalid-json', 200],
             'missing pagination' => ['search', ['data' => []], 200],
             'invalid page type' => ['search', ['data' => [], 'meta' => array_replace($meta, ['page' => '1'])], 200],
+            'non-list items' => ['search', ['data' => ['item' => []], 'meta' => $meta], 200],
+            'zero page' => ['search', ['data' => [], 'meta' => array_replace($meta, ['page' => 0])], 200],
+            'excessive limit' => ['search', ['data' => [], 'meta' => array_replace($meta, ['limit' => 101])], 200],
+            'string total' => ['search', ['data' => [], 'meta' => array_replace($meta, ['total' => '1'])], 200],
+            'negative total' => ['search', ['data' => [], 'meta' => array_replace($meta, ['total' => -1])], 200],
+            'missing total' => ['search', ['data' => [], 'meta' => array_diff_key($meta, ['total' => true])], 200],
+            'missing total pages' => ['search', ['data' => [], 'meta' => array_diff_key($meta, ['totalPages' => true])], 200],
             'invalid next page type' => ['search', ['data' => [], 'meta' => array_replace($meta, ['hasNextPage' => 'false'])], 200],
             'invalid item' => ['search', ['data' => [['code' => '123']], 'meta' => $meta], null],
             'invalid detail' => ['find', ['data' => ['code' => 123, 'description' => '', 'unit' => 'KG']], null],
+            'whitespace description' => ['find', ['data' => ['code' => 123, 'description' => '   ', 'unit' => 'KG']], null],
+            'zero item code' => ['find', ['data' => ['code' => 0, 'description' => 'Cimento', 'unit' => 'KG']], null],
             'mismatched detail code' => ['find', ['data' => ['code' => 456, 'description' => 'Cimento', 'unit' => 'KG']], 200],
             'units not a list' => ['units', ['data' => ['unit' => 'KG']], 200],
             'non-string unit' => ['units', ['data' => [123]], 200],
             'invalid unit characters' => ['units', ['data' => ['<script>']], 200],
         ];
+    }
+
+    public function test_empty_results_accept_nullable_counts_and_false_next_page(): void
+    {
+        Http::fake([self::ITEMS_URL.'*' => Http::response([
+            'data' => [],
+            'meta' => ['page' => 1, 'limit' => 15, 'total' => null, 'totalPages' => null, 'hasNextPage' => false],
+        ])]);
+
+        $this->assertSame([
+            'data' => [],
+            'meta' => ['page' => 1, 'per_page' => 15, 'total' => null, 'total_pages' => null, 'has_next_page' => false],
+        ], $this->app->make(SinpresClientContract::class)->search([]));
+        Http::assertSentCount(1);
     }
 
     #[DataProvider('operations')]

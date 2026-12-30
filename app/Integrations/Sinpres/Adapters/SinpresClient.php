@@ -9,7 +9,9 @@ use App\Integrations\Sinpres\Exceptions\SinpresRequestException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Validator;
 
 class SinpresClient implements SinpresClientContract
 {
@@ -19,7 +21,7 @@ class SinpresClient implements SinpresClientContract
      */
     public function search(array $filters): array
     {
-        $query = array_filter([
+        $query = Arr::where([
             'search' => $filters['query'] ?? null,
             'unit' => $filters['unit'] ?? null,
             'page' => $filters['page'] ?? 1,
@@ -27,20 +29,23 @@ class SinpresClient implements SinpresClientContract
         ], static fn (mixed $value): bool => $value !== null && $value !== '');
         $response = $this->request('items', $query);
         $body = $response->json();
-        $meta = is_array($body) ? ($body['meta'] ?? null) : null;
-
-        if (! is_array($body) || ! is_array($body['data'] ?? null) || ! array_is_list($body['data'])
-            || ! is_array($meta)
-            || ! is_int($meta['page'] ?? null) || $meta['page'] < 1
-            || ! is_int($meta['limit'] ?? null) || $meta['limit'] < 1 || $meta['limit'] > 100
-            || ! array_key_exists('total', $meta) || ! $this->nullableCount($meta['total'])
-            || ! array_key_exists('totalPages', $meta) || ! $this->nullableCount($meta['totalPages'])
-            || ! is_bool($meta['hasNextPage'] ?? null)) {
+        if (Validator::make(['response' => $body], [
+            'response' => ['required', 'array'],
+            'response.data' => ['present', 'array', 'list'],
+            'response.meta' => ['required', 'array'],
+            'response.meta.page' => ['required', 'integer:strict', 'min:1'],
+            'response.meta.limit' => ['required', 'integer:strict', 'between:1,100'],
+            'response.meta.total' => ['present', 'nullable', 'integer:strict', 'min:0'],
+            'response.meta.totalPages' => ['present', 'nullable', 'integer:strict', 'min:0'],
+            'response.meta.hasNextPage' => ['required', 'boolean:strict'],
+        ])->fails()) {
             throw new SinpresRequestException($response->status());
         }
 
+        $meta = $body['meta'];
+
         return [
-            'data' => array_map(fn (mixed $item): array => $this->normalizeItem($item), $body['data']),
+            'data' => collect($body['data'])->map(fn (mixed $item): array => $this->normalizeItem($item))->all(),
             'meta' => [
                 'page' => $meta['page'],
                 'per_page' => $meta['limit'],
@@ -72,17 +77,14 @@ class SinpresClient implements SinpresClientContract
     {
         $response = $this->request('units');
         $units = $response->json('data');
-        if (! is_array($units) || ! array_is_list($units)) {
+        if (Validator::make(['units' => $units], [
+            'units' => ['present', 'array', 'list'],
+            'units.*' => ['required', 'string', 'regex:~^[A-Z0-9][A-Z0-9./-]{0,23}$~D'],
+        ])->fails()) {
             throw new SinpresRequestException($response->status());
         }
 
-        foreach ($units as $unit) {
-            if (! is_string($unit) || ! preg_match('~^[A-Z0-9][A-Z0-9./-]{0,23}$~D', $unit)) {
-                throw new SinpresRequestException($response->status());
-            }
-        }
-
-        return array_values(array_unique($units));
+        return collect($units)->uniqueStrict()->values()->all();
     }
 
     /** @param array<string, string|int> $query */
@@ -105,7 +107,7 @@ class SinpresClient implements SinpresClientContract
 
     private function requestFailure(Response $response): SinpresRequestException
     {
-        $retryAfter = $response->status() === 429 ? filter_var($response->header('Retry-After'), FILTER_VALIDATE_INT, [
+        $retryAfter = $response->tooManyRequests() ? filter_var($response->header('Retry-After'), FILTER_VALIDATE_INT, [
             'options' => ['min_range' => 1, 'max_range' => 3600],
         ]) : false;
 
@@ -115,9 +117,12 @@ class SinpresClient implements SinpresClientContract
     /** @return array{code: int, name: string, unit: string, image_url: string|null} */
     private function normalizeItem(mixed $item): array
     {
-        if (! is_array($item) || ! is_int($item['code'] ?? null) || $item['code'] < 1
-            || ! is_string($item['description'] ?? null) || trim($item['description']) === ''
-            || ! is_string($item['unit'] ?? null) || trim($item['unit']) === '') {
+        if (Validator::make(['item' => $item], [
+            'item' => ['required', 'array'],
+            'item.code' => ['required', 'integer:strict', 'min:1'],
+            'item.description' => ['required', 'string'],
+            'item.unit' => ['required', 'string'],
+        ])->fails()) {
             throw new SinpresRequestException;
         }
 
@@ -134,10 +139,5 @@ class SinpresClient implements SinpresClientContract
             'unit' => trim($item['unit']),
             'image_url' => $image,
         ];
-    }
-
-    private function nullableCount(mixed $value): bool
-    {
-        return $value === null || (is_int($value) && $value >= 0);
     }
 }
