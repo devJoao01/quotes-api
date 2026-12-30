@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Quotes;
 
 use App\Modules\Auth\Models\User;
+use App\Modules\Clients\Models\Client;
 use App\Modules\Quotes\Models\Quote;
 use App\Modules\Quotes\Models\QuoteItem;
 use App\Modules\Quotes\Models\QuoteVersion;
@@ -36,9 +37,10 @@ class SendQuoteTest extends TestCase
 
     public function test_real_token_sends_latest_draft_and_returns_a_signed_expiring_link(): void
     {
+        $user = User::factory()->create();
         $this->travelTo(now()->startOfSecond());
-        $token = User::factory()->create()->createToken('send-quote');
-        $quote = Quote::factory()->create();
+        $token = $user->createToken('send-quote');
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create();
         $old = QuoteVersion::factory()->for($quote)->create()->refresh();
         $latest = QuoteVersion::factory()->for($quote)->create(['version_number' => 2]);
         $response = $this->postJson('/api/v1/quotes/'.$quote->id.'/send', [], [
@@ -108,8 +110,9 @@ class SendQuoteTest extends TestCase
 
     public function test_sent_draft_cannot_be_sent_again_edited_or_deleted(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $version = QuoteVersion::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $version = QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create();
         $path = '/api/v1/quotes/'.$version->quote_id;
         $this->postJson($path.'/send')->assertOk();
         $attributes = $version->refresh()->getAttributes();
@@ -122,8 +125,9 @@ class SendQuoteTest extends TestCase
     #[DataProvider('blockedStates')]
     public function test_non_sendable_states_are_preserved(string $state): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $version = QuoteVersion::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $version = QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create();
         match ($state) {
             'sent', 'approved', 'rejected' => $version->update(['status' => $state]),
             'completed' => $version->quote->update(['work_status' => 'completed']),
@@ -142,17 +146,19 @@ class SendQuoteTest extends TestCase
 
     public function test_missing_version_quote_and_authentication_are_handled(): void
     {
-        $quote = Quote::factory()->create();
+        $user = User::factory()->create();
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create();
         $this->postJson('/api/v1/quotes/'.$quote->id.'/send')->assertUnauthorized();
-        Sanctum::actingAs(User::factory()->create());
+        Sanctum::actingAs($user);
         $this->postJson('/api/v1/quotes/'.$quote->id.'/send')->assertUnprocessable();
         $this->postJson('/api/v1/quotes/9223372036854775808/send')->assertNotFound();
     }
 
     public function test_signing_failure_rolls_back_the_sent_state(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $version = QuoteVersion::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $version = QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create()->refresh();
         $attributes = $version->getAttributes();
         $urlGenerator = Mockery::mock(URL::getFacadeRoot());
         $urlGenerator->shouldReceive('temporarySignedRoute')->once()

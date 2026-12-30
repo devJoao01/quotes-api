@@ -68,8 +68,9 @@ class ClientHttpContractTest extends TestCase
 
     public function test_patch_binding_resolves_the_client_before_field_validation(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create()->refresh();
         $attributes = $client->getAttributes();
         $missingId = ((int) Client::query()->max('id')) + 1;
 
@@ -168,8 +169,9 @@ class ClientHttpContractTest extends TestCase
 
     public function test_the_full_bigint_limit_and_leading_zeros_remain_valid(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create(['id' => PHP_INT_MAX]);
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create(['id' => PHP_INT_MAX]);
 
         foreach ([(string) $client->id, '000'.$client->id] as $id) {
             $this->getJson('/api/v1/clients/'.$id)
@@ -247,7 +249,7 @@ class ClientHttpContractTest extends TestCase
         $client = Client::factory()->create();
 
         Route::post('__contract/web-duplicate-client', function () use ($client): void {
-            DB::transaction(fn () => Client::factory()->create(['document' => $client->document]));
+            DB::transaction(fn () => Client::factory()->for($client->user)->create(['document' => $client->document]));
         });
 
         $this->postJson('/__contract/web-duplicate-client')

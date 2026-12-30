@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Quotes;
 
 use App\Modules\Auth\Models\User;
+use App\Modules\Clients\Models\Client;
 use App\Modules\Fiscal\Models\FiscalInvoice;
 use App\Modules\Quotes\Models\Quote;
 use App\Modules\Quotes\Models\QuoteCancellation;
@@ -38,8 +39,9 @@ class UpdateQuoteTest extends TestCase
 
     public function test_a_real_token_updates_the_draft_without_rewriting_history_or_identity(): void
     {
-        $token = User::factory()->create()->createToken('update-quote');
-        $quote = Quote::factory()->create();
+        $user = User::factory()->create();
+        $token = $user->createToken('update-quote');
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create();
         $history = QuoteVersion::factory()->for($quote)->sent()->create()->refresh();
         $version = QuoteVersion::factory()->for($quote)->create(['version_number' => 2])->refresh();
         $item = QuoteItem::factory()->for($version)->create();
@@ -74,8 +76,9 @@ class UpdateQuoteTest extends TestCase
 
     public function test_partial_update_preserves_items_and_empty_list_explicitly_clears_them(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $version = QuoteVersion::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $version = QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create()->refresh();
         $item = QuoteItem::factory()->for($version)->create();
 
         $this->patchJson('/api/v1/quotes/'.$version->quote_id, ['total_cents' => 0])
@@ -90,8 +93,9 @@ class UpdateQuoteTest extends TestCase
 
     public function test_items_only_update_also_updates_version_and_quote_timestamps(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $version = QuoteVersion::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $version = QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create()->refresh();
         $quote = $version->quote->refresh();
         $versionUpdatedAt = $version->updated_at;
         $quoteUpdatedAt = $quote->updated_at;
@@ -109,8 +113,9 @@ class UpdateQuoteTest extends TestCase
 
     public function test_empty_patch_preserves_timestamps(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $version = QuoteVersion::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $version = QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create()->refresh();
         $quote = $version->quote->refresh();
         $attributes = $version->getAttributes();
         $quoteAttributes = $quote->getAttributes();
@@ -125,8 +130,9 @@ class UpdateQuoteTest extends TestCase
     #[DataProvider('invalidPayloads')]
     public function test_invalid_fields_do_not_change_the_draft(array $payload, string $field): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $version = QuoteVersion::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $version = QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create()->refresh();
         $attributes = $version->getAttributes();
 
         $this->patchJson('/api/v1/quotes/'.$version->quote_id, $payload)
@@ -154,8 +160,9 @@ class UpdateQuoteTest extends TestCase
     #[DataProvider('protectedStates')]
     public function test_non_editable_states_are_preserved(string $state): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $version = QuoteVersion::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $version = QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create();
         $quote = $version->quote;
         match ($state) {
             'sent', 'approved', 'rejected' => $version->update(['status' => $state]),
@@ -185,8 +192,9 @@ class UpdateQuoteTest extends TestCase
 
     public function test_missing_version_and_missing_quote_are_rejected(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $quote = Quote::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create();
         $this->patchJson('/api/v1/quotes/'.$quote->id, ['description' => 'Test'])
             ->assertUnprocessable()->assertJsonValidationErrors('quote');
         $this->patchJson('/api/v1/quotes/9223372036854775808', ['description' => 'Test'])->assertNotFound();
@@ -200,8 +208,9 @@ class UpdateQuoteTest extends TestCase
 
     public function test_persistence_failure_rolls_back_fields_and_replaced_items(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $version = QuoteVersion::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $version = QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create()->refresh();
         $item = QuoteItem::factory()->for($version)->create();
         $attributes = $version->getAttributes();
         $repository = Mockery::mock(QuoteRepository::class)->makePartial();

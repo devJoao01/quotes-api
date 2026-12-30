@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Quotes;
 
 use App\Modules\Auth\Models\User;
+use App\Modules\Clients\Models\Client;
 use App\Modules\Finance\Models\Expense;
 use App\Modules\Finance\Models\Receipt;
 use App\Modules\Fiscal\Models\FiscalInvoice;
@@ -41,8 +42,9 @@ class DeleteQuoteTest extends TestCase
 
     public function test_real_token_deletes_only_the_draft_and_its_items_preserving_the_client(): void
     {
-        $token = User::factory()->create()->createToken('delete-quote');
-        $version = QuoteVersion::factory()->create();
+        $user = User::factory()->create();
+        $token = $user->createToken('delete-quote');
+        $version = QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create();
         $items = QuoteItem::factory()->count(2)->for($version)->create();
         $other = QuoteVersion::factory()->create();
         $otherItem = QuoteItem::factory()->for($other)->create();
@@ -66,8 +68,9 @@ class DeleteQuoteTest extends TestCase
     #[DataProvider('protectedStates')]
     public function test_protected_quotes_are_not_deleted(string $state): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $version = QuoteVersion::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $version = QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create();
         $item = QuoteItem::factory()->for($version)->create();
         $quote = $version->quote;
         match ($state) {
@@ -108,16 +111,18 @@ class DeleteQuoteTest extends TestCase
 
     public function test_quote_without_a_version_is_preserved(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $quote = Quote::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create();
         $this->deleteJson('/api/v1/quotes/'.$quote->id)->assertUnprocessable();
         $this->assertModelExists($quote);
     }
 
     public function test_repeated_delete_and_bigint_overflow_return_not_found(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $version = QuoteVersion::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $version = QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create();
         $this->deleteJson('/api/v1/quotes/'.$version->quote_id)->assertOk();
         foreach ([$version->quote_id, '9223372036854775808'] as $id) {
             $this->deleteJson('/api/v1/quotes/'.$id)->assertNotFound()
@@ -137,8 +142,9 @@ class DeleteQuoteTest extends TestCase
 
     public function test_failure_rolls_back_deletion_of_quote_version_and_items(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $version = QuoteVersion::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $version = QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create();
         $item = QuoteItem::factory()->for($version)->create();
         $quote = $version->quote;
         $repository = Mockery::mock(QuoteRepository::class)->makePartial();

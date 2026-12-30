@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Feature\Materials;
 
 use App\Integrations\WhatsApp\Contracts\WhatsAppSenderContract;
-use App\Modules\Auth\Models\User;
 use App\Modules\Materials\Models\QuoteMaterial;
 use App\Modules\Materials\Services\MaterialsService;
 use App\Modules\Quotes\Jobs\SendQuoteWhatsApp;
@@ -60,7 +59,7 @@ class ShareMaterialsTest extends TestCase
     private function send(QuoteVersion $version, array $payload = []): TestResponse
     {
         return $this->postJson('/api/v1/quotes/'.$version->quote_id.'/send', $payload, [
-            'Authorization' => 'Bearer '.User::factory()->create()->createToken('materials-sharing')->plainTextToken,
+            'Authorization' => 'Bearer '.$version->quote->client->user->createToken('materials-sharing')->plainTextToken,
         ]);
     }
 

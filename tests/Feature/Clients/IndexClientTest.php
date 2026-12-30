@@ -35,14 +35,16 @@ class IndexClientTest extends TestCase
 
     public function test_a_real_token_can_list_clients_with_resource_fields_and_pagination(): void
     {
-        $token = User::factory()->create()->createToken('list-clients');
-        $client = Client::factory()->create([
+        $user = User::factory()->create();
+        $token = $user->createToken('list-clients');
+        $client = Client::factory()->for($user)->create([
             'document' => null, 'email' => null, 'phone' => null, 'address' => null,
         ])->refresh();
-        $orderedIds = Client::query()->orderBy('name')->orderBy('id')->pluck('id')->all();
+        $orderedIds = Client::query()->where('user_id', $user->id)->orderBy('name')->orderBy('id')->pluck('id')->all();
         $index = array_search($client->id, $orderedIds, true);
         $page = intdiv($index, 15) + 1;
         $attributes = $client->getAttributes();
+        $clientCount = Client::query()->count();
 
         $this->getJson('/api/v1/clients?page='.$page, ['Authorization' => 'Bearer '.$token->plainTextToken])
             ->assertOk()
@@ -64,16 +66,17 @@ class IndexClientTest extends TestCase
             ->assertJsonPath('meta.current_page', $page)
             ->assertJsonStructure(['links' => ['first', 'last', 'prev', 'next'], 'meta']);
 
-        $this->assertSame(count($orderedIds), Client::query()->count());
+        $this->assertSame($clientCount, Client::query()->count());
         $this->assertSame($attributes, $client->fresh()->getAttributes());
         $this->assertDatabaseHas('personal_access_tokens', ['id' => $token->accessToken->id]);
     }
 
     public function test_listing_returns_fifteen_clients_per_page(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $clientCount = Client::query()->count();
-        Client::factory()->count(16)->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $clientCount = Client::query()->where('user_id', $user->id)->count();
+        Client::factory()->for($user)->count(16)->create();
 
         $this->getJson('/api/v1/clients')
             ->assertOk()
@@ -85,12 +88,13 @@ class IndexClientTest extends TestCase
 
     public function test_clients_are_ordered_by_name_and_id_and_page_links_keep_only_pagination(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
         $name = 'Cliente '.Str::uuid();
-        $first = Client::factory()->create(['name' => $name]);
-        $second = Client::factory()->create(['name' => $name]);
-        Client::factory()->create();
-        $expectedIds = Client::query()->orderBy('name')->orderBy('id')->pluck('id')->all();
+        $first = Client::factory()->for($user)->create(['name' => $name]);
+        $second = Client::factory()->for($user)->create(['name' => $name]);
+        Client::factory()->for($user)->create();
+        $expectedIds = Client::query()->where('user_id', $user->id)->orderBy('name')->orderBy('id')->pluck('id')->all();
         $this->assertLessThan(array_search($second->id, $expectedIds, true), array_search($first->id, $expectedIds, true));
 
         $response = $this->getJson('/api/v1/clients?per_page=2&ignored=not-in-links')
@@ -110,9 +114,10 @@ class IndexClientTest extends TestCase
 
     public function test_a_page_beyond_the_last_returns_no_clients_but_preserves_the_total(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        Client::factory()->create();
-        $clientCount = Client::query()->count();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        Client::factory()->for($user)->create();
+        $clientCount = Client::query()->where('user_id', $user->id)->count();
 
         $this->getJson('/api/v1/clients?page=2147483647')
             ->assertOk()
@@ -132,12 +137,13 @@ class IndexClientTest extends TestCase
     #[DataProvider('searchableTextFields')]
     public function test_search_matches_partial_text_case_insensitively(string $field): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
         $term = 'Scout'.str_replace('-', '', (string) Str::uuid());
-        $client = Client::factory()->create([
+        $client = Client::factory()->for($user)->create([
             $field => $field === 'email' ? 'before'.$term.'after@example.test' : 'Before '.$term.' After',
         ]);
-        Client::factory()->create();
+        Client::factory()->for($user)->create();
 
         $this->getJson('/api/v1/clients?'.http_build_query(['query' => strtolower($term)]))
             ->assertOk()
@@ -170,10 +176,11 @@ class IndexClientTest extends TestCase
 
     public function test_search_matches_a_partial_unmasked_document(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
         $document = fake('pt_BR')->unique()->cpf(false);
         $term = substr($document, 1, 9);
-        while (Client::query()->where(function (Builder $query) use ($term): void {
+        while (Client::query()->where('user_id', $user->id)->where(function (Builder $query) use ($term): void {
             $query->where('name', 'ilike', '%'.$term.'%')
                 ->orWhere('email', 'ilike', '%'.$term.'%')
                 ->orWhere('document', 'ilike', '%'.$term.'%');
@@ -181,7 +188,7 @@ class IndexClientTest extends TestCase
             $document = fake('pt_BR')->unique()->cpf(false);
             $term = substr($document, 1, 9);
         }
-        $client = Client::factory()->create(['document' => $document]);
+        $client = Client::factory()->for($user)->create(['document' => $document]);
 
         $this->getJson('/api/v1/clients?'.http_build_query(['query' => $term]))
             ->assertOk()
@@ -193,9 +200,10 @@ class IndexClientTest extends TestCase
 
     public function test_search_returns_no_results_and_does_not_search_address(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
         $term = 'Scout'.str_replace('-', '', (string) Str::uuid());
-        Client::factory()->create(['address' => $term]);
+        Client::factory()->for($user)->create(['address' => $term]);
 
         $this->getJson('/api/v1/clients?'.http_build_query(['query' => $term]))
             ->assertOk()
@@ -206,12 +214,13 @@ class IndexClientTest extends TestCase
 
     public function test_search_paginates_only_matches_in_name_and_id_order_and_preserves_query_links(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
         $term = 'Scout'.str_replace('-', '', (string) Str::uuid());
-        $last = Client::factory()->create(['name' => 'Zulu '.$term]);
-        $first = Client::factory()->create(['name' => 'Alpha '.$term]);
-        $second = Client::factory()->create(['name' => $first->name]);
-        Client::factory()->create(['name' => 'Aardvark unrelated']);
+        $last = Client::factory()->for($user)->create(['name' => 'Zulu '.$term]);
+        $first = Client::factory()->for($user)->create(['name' => 'Alpha '.$term]);
+        $second = Client::factory()->for($user)->create(['name' => $first->name]);
+        Client::factory()->for($user)->create(['name' => 'Aardvark unrelated']);
 
         $response = $this->getJson('/api/v1/clients?'.http_build_query([
             'query' => $term, 'per_page' => 2, 'ignored' => 'not-in-links',
@@ -243,9 +252,10 @@ class IndexClientTest extends TestCase
 
     public function test_an_empty_query_lists_all_clients(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        Client::factory()->create();
-        $expectedIds = Client::query()->orderBy('name')->orderBy('id')->pluck('id')->all();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        Client::factory()->for($user)->create();
+        $expectedIds = Client::query()->where('user_id', $user->id)->orderBy('name')->orderBy('id')->pluck('id')->all();
 
         $response = $this->getJson('/api/v1/clients?query=')
             ->assertOk()
@@ -264,12 +274,13 @@ class IndexClientTest extends TestCase
 
     public function test_zero_is_a_search_term_instead_of_an_empty_query(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        Client::factory()->create(['name' => 'Zero 0 '.Str::uuid()]);
-        Client::factory()->create([
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        Client::factory()->for($user)->create(['name' => 'Zero 0 '.Str::uuid()]);
+        Client::factory()->for($user)->create([
             'name' => 'Unmatched client', 'email' => null, 'document' => null,
         ]);
-        $expectedIds = Client::query()->where(function (Builder $query): void {
+        $expectedIds = Client::query()->where('user_id', $user->id)->where(function (Builder $query): void {
             $query->where('name', 'ilike', '%0%')
                 ->orWhere('email', 'ilike', '%0%')
                 ->orWhere('document', 'ilike', '%0%');

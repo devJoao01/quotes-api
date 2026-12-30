@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Tests\Feature\Quotes;
 
 use App\Modules\Auth\Models\User;
+use App\Modules\Clients\Models\Client;
 use App\Modules\Quotes\Models\Quote;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -33,9 +35,11 @@ class IndexQuoteTest extends TestCase
 
     public function test_a_real_token_lists_paginated_summaries_without_versions(): void
     {
-        $token = User::factory()->create()->createToken('list-quotes');
-        Quote::factory()->count(16)->create();
-        $expectedIds = Quote::query()->orderByDesc('created_at')->orderByDesc('id')->pluck('id')->all();
+        $user = User::factory()->create();
+        $token = $user->createToken('list-quotes');
+        Quote::factory()->for(Client::factory()->for($user))->count(16)->create();
+        $quoteCount = Quote::query()->count();
+        $expectedIds = Quote::query()->whereHas('client', fn (Builder $query): Builder => $query->where('user_id', $user->id))->orderByDesc('created_at')->orderByDesc('id')->pluck('id')->all();
 
         $response = $this->getJson('/api/v1/quotes', ['Authorization' => 'Bearer '.$token->plainTextToken])
             ->assertOk()
@@ -53,7 +57,7 @@ class IndexQuoteTest extends TestCase
             $this->assertArrayHasKey('client_id', $summary);
             $this->assertArrayHasKey('number', $summary);
         }
-        $this->assertSame(count($expectedIds), Quote::query()->count());
+        $this->assertSame($quoteCount, Quote::query()->count());
     }
 
     public function test_search_uses_the_database_engine_and_only_the_number_column(): void
@@ -67,13 +71,14 @@ class IndexQuoteTest extends TestCase
 
     public function test_partial_case_insensitive_search_paginates_matches_in_creation_and_id_order(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
         $term = 'Scout'.str_replace('-', '', (string) Str::uuid());
         $timestamp = now()->startOfSecond();
-        $firstAtSameTime = Quote::factory()->create(['number' => 'QUO-'.$term.'-a', 'created_at' => $timestamp]);
-        $secondAtSameTime = Quote::factory()->create(['number' => 'QUO-'.$term.'-b', 'created_at' => $timestamp]);
-        $older = Quote::factory()->create(['number' => 'QUO-'.$term.'-old', 'created_at' => $timestamp->copy()->subDay()]);
-        Quote::factory()->create(['number' => 'Unrelated-'.Str::uuid(), 'created_at' => $timestamp->copy()->addDay()]);
+        $firstAtSameTime = Quote::factory()->for(Client::factory()->for($user))->create(['number' => 'QUO-'.$term.'-a', 'created_at' => $timestamp]);
+        $secondAtSameTime = Quote::factory()->for(Client::factory()->for($user))->create(['number' => 'QUO-'.$term.'-b', 'created_at' => $timestamp]);
+        $older = Quote::factory()->for(Client::factory()->for($user))->create(['number' => 'QUO-'.$term.'-old', 'created_at' => $timestamp->copy()->subDay()]);
+        Quote::factory()->for(Client::factory()->for($user))->create(['number' => 'Unrelated-'.Str::uuid(), 'created_at' => $timestamp->copy()->addDay()]);
 
         $parameters = ['query' => strtolower($term), 'per_page' => 2, 'ignored' => 'not-in-links'];
         $response = $this->getJson('/api/v1/quotes?'.http_build_query($parameters))
@@ -102,8 +107,9 @@ class IndexQuoteTest extends TestCase
 
     public function test_a_missing_term_returns_an_empty_paginated_result(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        Quote::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        Quote::factory()->for(Client::factory()->for($user))->create();
 
         $this->getJson('/api/v1/quotes?'.http_build_query(['query' => (string) Str::uuid()]))
             ->assertOk()->assertJsonCount(0, 'data')
@@ -114,9 +120,10 @@ class IndexQuoteTest extends TestCase
 
     public function test_an_empty_query_keeps_unfiltered_results_and_clean_pagination_links(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        Quote::factory()->count(2)->create();
-        $expectedIds = Quote::query()->orderByDesc('created_at')->orderByDesc('id')->pluck('id')->all();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        Quote::factory()->for(Client::factory()->for($user))->count(2)->create();
+        $expectedIds = Quote::query()->whereHas('client', fn (Builder $query): Builder => $query->where('user_id', $user->id))->orderByDesc('created_at')->orderByDesc('id')->pluck('id')->all();
 
         $response = $this->getJson('/api/v1/quotes?query=&per_page=1&ignored=value')
             ->assertOk()->assertJsonCount(1, 'data')
@@ -133,10 +140,11 @@ class IndexQuoteTest extends TestCase
 
     public function test_zero_is_not_treated_as_an_empty_search(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $match = Quote::factory()->create(['number' => 'QUO-ZERO-0-'.Str::uuid()]);
-        $unmatched = Quote::factory()->create(['number' => 'QUO-NONE-'.str_replace('0', 'Z', (string) Str::uuid())]);
-        $expectedIds = Quote::query()->where('number', 'ilike', '%0%')
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $match = Quote::factory()->for(Client::factory()->for($user))->create(['number' => 'QUO-ZERO-0-'.Str::uuid()]);
+        $unmatched = Quote::factory()->for(Client::factory()->for($user))->create(['number' => 'QUO-NONE-'.str_replace('0', 'Z', (string) Str::uuid())]);
+        $expectedIds = Quote::query()->whereHas('client', fn (Builder $query): Builder => $query->where('user_id', $user->id))->where('number', 'ilike', '%0%')
             ->orderByDesc('created_at')->orderByDesc('id')->pluck('id')->all();
 
         $response = $this->getJson('/api/v1/quotes?query=0&per_page=100')
@@ -157,8 +165,9 @@ class IndexQuoteTest extends TestCase
 
     public function test_a_page_beyond_the_last_preserves_the_filtered_total(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $quote = Quote::factory()->create(['number' => 'QUO-'.Str::uuid()]);
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create(['number' => 'QUO-'.Str::uuid()]);
 
         $this->getJson('/api/v1/quotes?'.http_build_query(['query' => $quote->number, 'page' => 2147483647]))
             ->assertOk()->assertJsonCount(0, 'data')

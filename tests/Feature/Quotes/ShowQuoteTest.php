@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Quotes;
 
 use App\Modules\Auth\Models\User;
+use App\Modules\Clients\Models\Client;
 use App\Modules\Quotes\Models\Quote;
 use App\Modules\Quotes\Models\QuoteItem;
 use App\Modules\Quotes\Models\QuoteVersion;
@@ -32,8 +33,9 @@ class ShowQuoteTest extends TestCase
 
     public function test_a_real_token_retrieves_only_the_requested_quote_with_ordered_versions_and_items(): void
     {
-        $token = User::factory()->create()->createToken('show-quote');
-        $quote = Quote::factory()->create()->refresh();
+        $user = User::factory()->create();
+        $token = $user->createToken('show-quote');
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create()->refresh();
         $secondVersion = QuoteVersion::factory()->for($quote)->sent()->create(['version_number' => 2]);
         $firstVersion = QuoteVersion::factory()->for($quote)->create(['version_number' => 1, 'payment_terms' => null])->refresh();
         $lastItem = QuoteItem::factory()->for($firstVersion)->create(['position' => 2]);
@@ -87,8 +89,9 @@ class ShowQuoteTest extends TestCase
 
     public function test_binding_loads_the_quote_once_and_eager_loads_relations_without_n_plus_one(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $quote = Quote::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create();
         foreach ([1, 2, 3] as $number) {
             $version = QuoteVersion::factory()->for($quote)->create(['version_number' => $number]);
             QuoteItem::factory()->count(2)->for($version)->create();
@@ -113,8 +116,9 @@ class ShowQuoteTest extends TestCase
 
     public function test_empty_relations_and_zero_padded_identifiers_are_supported(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $quote = Quote::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create();
 
         $this->getJson('/api/v1/quotes/000'.$quote->id)
             ->assertOk()->assertJsonPath('data.id', $quote->id)->assertJsonPath('data.versions', []);
@@ -122,8 +126,9 @@ class ShowQuoteTest extends TestCase
 
     public function test_a_version_without_items_returns_an_empty_items_array(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $version = QuoteVersion::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $version = QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create();
 
         $this->getJson('/api/v1/quotes/'.$version->quote_id)
             ->assertOk()->assertJsonCount(1, 'data.versions')->assertJsonPath('data.versions.0.items', []);
