@@ -7,6 +7,7 @@ namespace Tests\Feature\Integrations\Asaas;
 use App\Integrations\Asaas\Adapters\AsaasCustomerAdapter;
 use App\Integrations\Asaas\Contracts\CustomerGatewayContract;
 use App\Integrations\Asaas\Exceptions\AsaasRequestException;
+use App\Integrations\Asaas\Models\AsaasAccount;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;
@@ -243,7 +244,10 @@ class AsaasCustomerAdapterTest extends TestCase
 
     private function gateway(): CustomerGatewayContract
     {
-        return $this->app->make(CustomerGatewayContract::class);
+        return $this->app->makeWith(CustomerGatewayContract::class, ['account' => new AsaasAccount([
+            'api_key' => 'fake-asaas-key',
+            'environment' => 'sandbox',
+        ])]);
     }
 
     /** @return array{name: string, document: string, external_reference: string} */

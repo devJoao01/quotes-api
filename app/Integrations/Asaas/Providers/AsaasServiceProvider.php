@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Integrations\Asaas\Providers;
 
-use App\Integrations\Asaas\Adapters\AsaasCustomerAdapter;
 use App\Integrations\Asaas\Contracts\CustomerGatewayContract;
+use App\Integrations\Asaas\Models\AsaasAccount;
+use App\Integrations\Asaas\Services\AsaasClientFactory;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
@@ -17,7 +19,14 @@ class AsaasServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->bind(CustomerGatewayContract::class, AsaasCustomerAdapter::class);
+        $this->app->bind(CustomerGatewayContract::class, function (Application $app, array $parameters): CustomerGatewayContract {
+            $account = $parameters['account'] ?? null;
+            if (! $account instanceof AsaasAccount) {
+                throw new LogicException('An explicit Asaas account is required for customer operations.');
+            }
+
+            return $app->make(AsaasClientFactory::class)->customer($account);
+        });
     }
 
     /**
@@ -25,9 +34,19 @@ class AsaasServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Http::macro('asaas', function (): PendingRequest {
+        Http::macro('asaas', function (?string $apiKey = null, ?string $environment = null): PendingRequest {
+            $configuration = config('services.asaas', []);
+            if (func_num_args() > 0) {
+                $configuration['api_key'] = $apiKey;
+                $configuration['base_url'] = match ($environment) {
+                    'sandbox' => 'https://api-sandbox.asaas.com/v3',
+                    'production' => 'https://api.asaas.com/v3',
+                    default => null,
+                };
+            }
+
             $headerRules = ['required', 'string', 'not_regex:/\A | \z|[\x00-\x1F\x7F]/'];
-            $validator = Validator::make(config('services.asaas', []), [
+            $validator = Validator::make($configuration, [
                 'base_url' => ['required', 'string', Rule::in([
                     'https://api-sandbox.asaas.com/v3',
                     'https://api.asaas.com/v3',

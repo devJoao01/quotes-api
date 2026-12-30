@@ -7,14 +7,16 @@ namespace App\Integrations\Asaas\Adapters;
 use App\Integrations\Asaas\Contracts\CustomerGatewayContract;
 use App\Integrations\Asaas\Exceptions\AsaasRequestException;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
 use InvalidArgumentException;
 
 class AsaasCustomerAdapter implements CustomerGatewayContract
 {
+    public function __construct(private readonly PendingRequest $client) {}
+
     /**
      * @param  array{name: string, document: string, external_reference: string, email?: string|null, phone?: string|null, address?: string|null, address_number?: string|null, complement?: string|null, district?: string|null, postal_code?: string|null, notification_disabled?: bool}  $data
      * @return array{external_id: string, name: string, document: string, email: string|null, phone: string|null, external_reference: string|null, deleted: bool}
@@ -69,7 +71,7 @@ class AsaasCustomerAdapter implements CustomerGatewayContract
         $creating = $method === 'POST';
         $operation = $creating ? 'create_customer' : 'find_customer';
         try {
-            $response = Http::asaas()->send($method, $path, $creating ? ['json' => $data] : []);
+            $response = $this->client->send($method, $path, $creating ? ['json' => $data] : []);
         } catch (ConnectionException) {
             throw new AsaasRequestException($operation, 'connection', outcomeUnknown: $creating);
         }
