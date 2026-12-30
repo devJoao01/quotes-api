@@ -3,6 +3,7 @@
 namespace App\Modules\Auth\Models;
 
 use App\Integrations\Asaas\Models\AsaasAccount;
+use App\Modules\Clients\Models\Client;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -23,6 +24,12 @@ class User extends Authenticatable
     use HasApiTokens, HasFactory, Notifiable;
 
     protected $table = 'users';
+
+    /** @return HasMany<Client, $this> */
+    public function clients(): HasMany
+    {
+        return $this->hasMany(Client::class);
+    }
 
     /** @return HasMany<AsaasAccount, $this> */
     public function asaasAccounts(): HasMany

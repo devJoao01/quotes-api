@@ -19,7 +19,7 @@ class ClientController extends Controller
 
     public function index(IndexClientRequest $request): JsonResponse
     {
-        $clients = $this->clientService->index($request->validated());
+        $clients = $this->clientService->index($request->validated(), $request->user()->getKey());
         $clients->appends($request->safe()->only(['per_page']));
 
         return ClientResource::collection($clients)
@@ -52,7 +52,7 @@ class ClientController extends Controller
 
     public function store(StoreClientRequest $request): JsonResponse
     {
-        $client = $this->clientService->create($request->validated());
+        $client = $this->clientService->create($request->user(), $request->validated());
 
         return ClientResource::make($client)
             ->additional(['message' => __('clients.created')])
