@@ -37,6 +37,7 @@ function whatsappQueuePreflight(): array
         'template_configured' => is_string(config('quotes.whatsapp.pdf_template'))
             && trim((string) config('quotes.whatsapp.pdf_template')) !== '',
         'template' => config('quotes.whatsapp.pdf_template'),
+        'materials_template' => config('quotes.whatsapp.materials_template'),
         'pending_jobs' => array_sum(whatsappQueueMetrics()),
         'worker_running' => whatsappQueueWorkerRunning(),
     ];
@@ -161,10 +162,17 @@ function whatsappQueueProcess(array $input): array
             && str_starts_with($job, 'O:'.strlen(SendQuoteWhatsApp::class).':"'.SendQuoteWhatsApp::class.'":')) {
             $job = unserialize($job, ['allowed_classes' => [SendQuoteWhatsApp::class]]);
         }
+        $includeMaterials = ($input['includeMaterials'] ?? false) === true;
         $checks = [
             'job_type' => $job instanceof SendQuoteWhatsApp,
             'recipient' => $job instanceof SendQuoteWhatsApp && $job->recipient === $expectedRecipient,
-            'template' => $job instanceof SendQuoteWhatsApp && $job->template === config('quotes.whatsapp.pdf_template'),
+            'template' => $job instanceof SendQuoteWhatsApp && $job->template === config($includeMaterials
+                ? 'quotes.whatsapp.materials_template' : 'quotes.whatsapp.pdf_template'),
+            'materials' => $job instanceof SendQuoteWhatsApp && ($includeMaterials
+                ? is_string($job->materialsPdfUrl)
+                    && parse_url($job->materialsPdfUrl, PHP_URL_SCHEME) === 'https'
+                    && parse_url($job->materialsPdfUrl, PHP_URL_HOST) === parse_url($origin, PHP_URL_HOST)
+                : $job->materialsPdfUrl === null),
             'approval_https' => $job instanceof SendQuoteWhatsApp && parse_url($job->approvalUrl, PHP_URL_SCHEME) === 'https',
             'approval_host' => $job instanceof SendQuoteWhatsApp
                 && parse_url($job->approvalUrl, PHP_URL_HOST) === parse_url($origin, PHP_URL_HOST),
