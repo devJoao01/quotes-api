@@ -158,6 +158,10 @@ test('envia o orçamento pelo Redis à Meta com template aprovado e confirma a e
     expect(preflight.connection).toBe('redis');
     expect(preflight.enabled).toBe(true);
     expect(preflight.template).toBe('orcamento_disponivel_pdf');
+    const includeMaterials = process.env.PLAYWRIGHT_INCLUDE_MATERIALS === 'true';
+    if (includeMaterials) {
+        expect(preflight.materials_template).toBe('orcamento_disponivel_pdf');
+    }
     expect(preflight.pending_jobs, 'Não vou tocar em mensagens preexistentes na fila').toBe(0);
     expect(preflight.worker_running, 'Não vou disputar a fila com outro worker').toBe(false);
 
@@ -206,6 +210,7 @@ test('envia o orçamento pelo Redis à Meta com template aprovado e confirma a e
     let messageDispatchStarted = false;
     let messageAcceptanceKnown = false;
     let statusRecord;
+    const materials = [];
 
     try {
         const clientResponse = await request.post('/api/v1/clients', { data: clientPayload, headers });
@@ -226,13 +231,21 @@ test('envia o orçamento pelo Redis à Meta com template aprovado e confirma a e
         expect(quoteResponse.status()).toBe(201);
         quote = (await quoteResponse.json()).data;
 
+        if (includeMaterials) {
+            for (const data of [{ name: 'Pincel para pintura', quantity: '2.00' }, { name: 'Tinta branca', quantity: '1.00' }]) {
+                const response = await request.post(`/api/v1/quotes/${quote.id}/materials`, { data, headers });
+                expect(response.status()).toBe(201);
+                materials.push((await response.json()).data);
+            }
+        }
+
         const sendResponse = await publicRequest.post(`/api/v1/quotes/${quote.id}/send`, {
-            data: { send_whatsapp: true, whatsapp_opt_in: true },
+            data: { send_whatsapp: true, whatsapp_opt_in: true, include_materials: includeMaterials },
         });
         expect(sendResponse.status(), 'A API pública deve enfileirar o envio').toBe(200);
         const send = (await sendResponse.json()).data;
         expect(send.whatsapp_queued).toBe(true);
-        for (const field of ['approval_url', 'pdf_url']) {
+        for (const field of ['approval_url', 'pdf_url', ...(includeMaterials ? ['materials_pdf_url'] : [])]) {
             const url = new URL(send[field]);
             expect(url.origin, `${field} deve usar o domínio público ativo do ngrok`).toBe(publicOrigin);
             expect(url.protocol).toBe('https:');
@@ -243,6 +256,16 @@ test('envia o orçamento pelo Redis à Meta com template aprovado e confirma a e
         expect(pdf.status(), 'O PDF deve estar acessível pelo endereço público').toBe(200);
         expect(pdf.headers()['content-type']).toContain('application/pdf');
         expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
+
+        const approval = await publicRequest.get(send.approval_url);
+        expect(approval.status()).toBe(200);
+        expect((await approval.json()).data.quote_id).toBe(quote.id);
+        if (includeMaterials) {
+            const materialsPdf = await publicRequest.get(send.materials_pdf_url);
+            expect(materialsPdf.status()).toBe(200);
+            expect(materialsPdf.headers()['content-type']).toContain('application/pdf');
+            expect((await materialsPdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
+        }
 
         await expect.poll(() => testDatabase('whatsapp-queue', {
             queueOperation: 'state', quoteNumber: quote.number,
@@ -259,6 +282,7 @@ test('envia o orçamento pelo Redis à Meta com template aprovado e confirma a e
         const processing = testDatabase('whatsapp-queue', {
             queueOperation: 'process',
             realSend: true,
+            includeMaterials,
             recipient,
             origin: publicOrigin,
             quoteVersionId: quote.versions[0].id,
@@ -307,6 +331,9 @@ test('envia o orçamento pelo Redis à Meta com template aprovado e confirma a e
         } finally {
             try {
                 if (quote && !preserveQuote) {
+                    for (const material of materials) {
+                        expect((await request.delete(`/api/v1/quotes/${quote.id}/materials/${material.id}`, { headers })).status()).toBe(200);
+                    }
                     testDatabase('cleanup-approval-quote', {
                         client: { id: client.id, name: client.name, document: client.document, created_at: client.created_at },
                         quote: {
