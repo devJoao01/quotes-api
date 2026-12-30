@@ -4,22 +4,24 @@ declare(strict_types=1);
 
 namespace App\Modules\Quotes\Http\Requests;
 
+use App\Modules\Quotes\Models\Quote;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreQuoteRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        return $this->user()->can('create', Quote::class);
     }
 
     /**
-     * @return array<string, list<string>>
+     * @return array<string, list<mixed>>
      */
     public function rules(): array
     {
         return [
-            'client_id' => ['bail', 'required', 'integer', 'min:1', 'max:9223372036854775807', 'exists:clients,id'],
+            'client_id' => ['bail', 'required', 'integer', 'min:1', 'max:9223372036854775807', Rule::exists('clients', 'id')->where('user_id', $this->user()->getAuthIdentifier())],
             'service_address' => ['required', 'string'],
             'description' => ['required', 'string'],
             'total_cents' => ['required', 'integer', 'min:0', 'max:9223372036854775807'],

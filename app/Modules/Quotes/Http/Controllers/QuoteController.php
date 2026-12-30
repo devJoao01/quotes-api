@@ -24,7 +24,7 @@ class QuoteController extends Controller
 
     public function index(IndexQuoteRequest $request): JsonResponse
     {
-        $quotes = $this->quoteService->index($request->validated());
+        $quotes = $this->quoteService->index($request->validated(), (int) $request->user()->getAuthIdentifier());
         $quotes->appends($request->safe()->only(['per_page']));
 
         return QuoteResource::collection($quotes)
@@ -34,7 +34,7 @@ class QuoteController extends Controller
 
     public function store(StoreQuoteRequest $request): JsonResponse
     {
-        $quote = $this->quoteService->create($request->validated());
+        $quote = $this->quoteService->create($request->validated(), (int) $request->user()->getAuthIdentifier());
 
         return QuoteResource::make($quote)
             ->additional(['message' => __('quotes.created')])
