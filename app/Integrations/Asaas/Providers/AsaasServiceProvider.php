@@ -4,50 +4,53 @@ declare(strict_types=1);
 
 namespace App\Integrations\Asaas\Providers;
 
+use App\Integrations\Asaas\Adapters\AsaasCustomerAdapter;
+use App\Integrations\Asaas\Contracts\CustomerGatewayContract;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rule;
 use LogicException;
 
 class AsaasServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->bind(CustomerGatewayContract::class, AsaasCustomerAdapter::class);
+    }
+
     /**
      * Bootstrap services.
      */
     public function boot(): void
     {
         Http::macro('asaas', function (): PendingRequest {
-            $baseUrl = config('services.asaas.base_url');
-            $apiKey = config('services.asaas.api_key');
-            $userAgent = config('services.asaas.user_agent');
-            $connectTimeout = config('services.asaas.connect_timeout');
-            $timeout = config('services.asaas.timeout');
-
-            if (! in_array($baseUrl, [
-                'https://api-sandbox.asaas.com/v3',
-                'https://api.asaas.com/v3',
-            ], true)) {
-                throw new LogicException('Configure a supported HTTPS URL for ASAAS_BASE_URL.');
+            $headerRules = ['required', 'string', 'not_regex:/\A | \z|[\x00-\x1F\x7F]/'];
+            $validator = Validator::make(config('services.asaas', []), [
+                'base_url' => ['required', 'string', Rule::in([
+                    'https://api-sandbox.asaas.com/v3',
+                    'https://api.asaas.com/v3',
+                ])],
+                'api_key' => $headerRules,
+                'user_agent' => $headerRules,
+                'connect_timeout' => ['required', 'integer:strict', 'min:1'],
+                'timeout' => ['required', 'integer:strict', 'min:1', 'gte:connect_timeout'],
+            ]);
+            if ($validator->fails()) {
+                throw new LogicException('Configure valid Asaas credentials, URL, User-Agent and timeouts.');
             }
+            $settings = $validator->validated();
 
-            foreach (['ASAAS_API_KEY' => $apiKey, 'ASAAS_USER_AGENT' => $userAgent] as $name => $value) {
-                if (! is_string($value) || trim($value) === ''
-                    || trim($value) !== $value || preg_match('/[\x00-\x1F\x7F]/', $value)) {
-                    throw new LogicException('Configure a valid '.$name.'.');
-                }
-            }
-
-            if (! is_int($connectTimeout) || ! is_int($timeout)
-                || $connectTimeout < 1 || $timeout < $connectTimeout) {
-                throw new LogicException('Configure positive Asaas timeouts with ASAAS_TIMEOUT >= ASAAS_CONNECT_TIMEOUT.');
-            }
-
-            return Http::baseUrl($baseUrl.'/')
-                ->withHeaders(['access_token' => $apiKey, 'User-Agent' => $userAgent])
+            return Http::baseUrl($settings['base_url'].'/')
+                ->withHeaders([
+                    'access_token' => $settings['api_key'],
+                    'User-Agent' => $settings['user_agent'],
+                ])
                 ->acceptJson()
                 ->asJson()
-                ->connectTimeout($connectTimeout)
-                ->timeout($timeout)
+                ->connectTimeout($settings['connect_timeout'])
+                ->timeout($settings['timeout'])
                 ->withoutRedirecting();
         });
     }
