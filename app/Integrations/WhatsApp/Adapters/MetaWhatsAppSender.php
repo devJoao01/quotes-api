@@ -8,6 +8,7 @@ use App\Integrations\WhatsApp\Contracts\WhatsAppSenderContract;
 use App\Integrations\WhatsApp\Exceptions\WhatsAppSendException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Validator;
 use InvalidArgumentException;
 
 class MetaWhatsAppSender implements WhatsAppSenderContract
@@ -15,19 +16,26 @@ class MetaWhatsAppSender implements WhatsAppSenderContract
     /** @param list<string> $bodyParameters */
     public function sendTemplate(string $recipient, string $template, string $language, array $bodyParameters = []): string
     {
-        if (! preg_match('/^[1-9][0-9]{6,14}$/D', $recipient)
-            || ! preg_match('/^[a-z0-9_]{1,512}$/D', $template) || trim($language) === ''
-            || ! array_is_list($bodyParameters)) {
+        $validator = Validator::make(compact('recipient', 'template', 'language', 'bodyParameters'), [
+            'recipient' => ['required', 'string', 'regex:/^[1-9][0-9]{6,14}$/D'],
+            'template' => ['required', 'string', 'regex:/^[a-z0-9_]{1,512}$/D'],
+            'language' => ['required', 'string'],
+            'bodyParameters' => ['present', 'array', 'list'],
+        ]);
+
+        if ($validator->fails()) {
             throw new InvalidArgumentException('Invalid WhatsApp template message arguments.');
         }
 
-        $parameters = [];
-        foreach ($bodyParameters as $value) {
-            if (! is_string($value) || trim($value) === '') {
-                throw new InvalidArgumentException('WhatsApp template text parameters must be non-empty strings.');
-            }
-            $parameters[] = ['type' => 'text', 'text' => $value];
+        if (Validator::make(['parameters' => $bodyParameters], [
+            'parameters.*' => ['required', 'string'],
+        ])->fails()) {
+            throw new InvalidArgumentException('WhatsApp template text parameters must be non-empty strings.');
         }
+
+        $parameters = collect($bodyParameters)
+            ->map(fn (string $value): array => ['type' => 'text', 'text' => $value])
+            ->all();
 
         $templateData = ['name' => $template, 'language' => ['code' => $language]];
         if ($parameters !== []) {
@@ -52,7 +60,7 @@ class MetaWhatsAppSender implements WhatsAppSenderContract
         }
 
         $messageId = $response->json('messages.0.id');
-        if (! is_string($messageId) || trim($messageId) === '') {
+        if (Validator::make(['id' => $messageId], ['id' => ['required', 'string']])->fails()) {
             throw new WhatsAppSendException($response->status());
         }
 

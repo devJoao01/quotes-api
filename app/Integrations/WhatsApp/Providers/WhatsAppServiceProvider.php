@@ -6,6 +6,7 @@ namespace App\Integrations\WhatsApp\Providers;
 
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\ServiceProvider;
 use LogicException;
 
@@ -21,13 +22,24 @@ class WhatsAppServiceProvider extends ServiceProvider
             $phoneNumberId = config('services.whatsapp.phone_number_id');
             $version = config('services.whatsapp.graph_version');
 
-            foreach ([$token, $phoneNumberId, $version] as $value) {
-                if (! is_string($value) || trim($value) === '') {
-                    throw new LogicException('Configure WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_GRAPH_VERSION before using WhatsApp.');
-                }
+            $configuration = [
+                'access_token' => $token,
+                'phone_number_id' => $phoneNumberId,
+                'graph_version' => $version,
+            ];
+
+            if (Validator::make($configuration, [
+                'access_token' => ['required', 'string'],
+                'phone_number_id' => ['required', 'string'],
+                'graph_version' => ['required', 'string'],
+            ])->fails()) {
+                throw new LogicException('Configure WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_GRAPH_VERSION before using WhatsApp.');
             }
 
-            if (! ctype_digit($phoneNumberId) || ! preg_match('/^v[1-9][0-9]*\.[0-9]+$/D', $version)) {
+            if (Validator::make($configuration, [
+                'phone_number_id' => ['regex:/^[0-9]+$/D'],
+                'graph_version' => ['regex:/^v[1-9][0-9]*\.[0-9]+$/D'],
+            ])->fails()) {
                 throw new LogicException('Invalid WhatsApp Phone Number ID or Graph API version configuration.');
             }
 

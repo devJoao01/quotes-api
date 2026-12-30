@@ -57,6 +57,21 @@ class MetaWhatsAppSenderTest extends TestCase
         Http::assertSent(fn (Request $request): bool => ! isset($request['template']['components']));
     }
 
+    public function test_text_parameters_keep_zero_and_original_whitespace(): void
+    {
+        Http::fake(['graph.facebook.com/*' => Http::response(['messages' => [['id' => '0']]])]);
+
+        $messageId = $this->app->make(WhatsAppSenderContract::class)
+            ->sendTemplate('5541999991234', 'hello_world', 'en_US', ['0', ' Cliente ']);
+
+        $this->assertSame('0', $messageId);
+        Http::assertSent(fn (Request $request): bool => $request['template']['components'][0]['parameters'] === [
+            ['type' => 'text', 'text' => '0'],
+            ['type' => 'text', 'text' => ' Cliente '],
+        ]);
+        Http::assertSentCount(1);
+    }
+
     #[DataProvider('failedResponses')]
     public function test_http_and_malformed_success_responses_produce_safe_integration_exceptions(int $status, array $body): void
     {
@@ -82,6 +97,7 @@ class MetaWhatsAppSenderTest extends TestCase
             'redirect' => [302, []],
             'missing message ID' => [200, []],
             'empty ID' => [200, ['messages' => [['id' => '']]]],
+            'whitespace ID' => [200, ['messages' => [['id' => '   ']]]],
             'wrong ID type' => [200, ['messages' => [['id' => 123]]]],
         ];
     }
@@ -121,8 +137,11 @@ class MetaWhatsAppSenderTest extends TestCase
             'formatted phone' => ['+55 (41) 99999-1234', 'hello_world', 'en_US', []],
             'invalid name' => ['5541999991234', 'Invalid Template', 'en_US', []],
             'empty language' => ['5541999991234', 'hello_world', '', []],
+            'whitespace language' => ['5541999991234', 'hello_world', '   ', []],
             'non-list' => ['5541999991234', 'hello_world', 'en_US', ['name' => 'Client']],
             'empty parameter' => ['5541999991234', 'hello_world', 'en_US', ['']],
+            'whitespace parameter' => ['5541999991234', 'hello_world', 'en_US', ['   ']],
+            'null parameter' => ['5541999991234', 'hello_world', 'en_US', [null]],
             'non-string parameter' => ['5541999991234', 'hello_world', 'en_US', [123]],
         ];
     }
