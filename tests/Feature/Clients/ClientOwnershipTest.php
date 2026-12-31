@@ -65,7 +65,7 @@ class ClientOwnershipTest extends TestCase
     {
         $owner = User::factory()->create();
         $other = User::factory()->create();
-        $client = Client::factory()->create(['user_id' => $owner->id]);
+        $client = Client::factory()->for($owner)->create();
         Sanctum::actingAs($owner);
 
         $this->getJson('/api/v1/clients/'.$client->id)->assertOk()->assertJsonPath('data.id', $client->id);
@@ -77,7 +77,7 @@ class ClientOwnershipTest extends TestCase
         }
 
         $this->deleteJson('/api/v1/clients/'.$client->id)->assertSuccessful();
-        $this->assertDatabaseMissing('clients', ['id' => $client->id]);
+        $this->assertModelMissing($client);
     }
 
     #[DataProvider('resourceMethods')]
@@ -85,8 +85,8 @@ class ClientOwnershipTest extends TestCase
     {
         $owner = User::factory()->create();
         $other = User::factory()->create();
-        $owned = Client::factory()->create(['user_id' => $owner->id])->refresh();
-        $foreign = Client::factory()->create(['user_id' => $other->id])->refresh();
+        $owned = Client::factory()->for($owner)->create()->refresh();
+        $foreign = Client::factory()->for($other)->create()->refresh();
         $legacy = Client::factory()->create(['user_id' => null])->refresh();
 
         foreach ([[$owner, $foreign], [$other, $owned], [$owner, $legacy], [$other, $legacy]] as [$user, $client]) {
@@ -122,7 +122,7 @@ class ClientOwnershipTest extends TestCase
         foreach ($users as $user) {
             $ids[$user->id] = [];
             foreach (['Ana Ownership', 'Bruna Ownership', 'Carla Ownership'] as $name) {
-                $ids[$user->id][] = Client::factory()->create(['user_id' => $user->id, 'name' => $name])->id;
+                $ids[$user->id][] = Client::factory()->for($user)->create(['name' => $name])->id;
             }
         }
         Client::factory()->create(['user_id' => null, 'name' => 'Ana Ownership']);
@@ -156,7 +156,7 @@ class ClientOwnershipTest extends TestCase
     {
         $owner = User::factory()->create();
         $other = User::factory()->create();
-        Client::factory()->create(['user_id' => $owner->id, 'document' => null, 'email' => null]);
+        Client::factory()->for($owner)->create(['document' => null, 'email' => null]);
         foreach ([$other->id, null] as $userId) {
             Client::factory()->create(['user_id' => $userId, 'email' => 'ownership-secret@example.test', 'document' => '52998224725']);
         }
@@ -178,7 +178,7 @@ class ClientOwnershipTest extends TestCase
             $this->assertDatabaseHas('clients', ['id' => $id, 'user_id' => $user->id, 'document' => '52998224725']);
             $this->postJson('/api/v1/clients', ['name' => 'Duplicado', 'document' => '52998224725'])
                 ->assertUnprocessable()->assertJsonValidationErrors('document');
-            $client = Client::factory()->create(['user_id' => $user->id, 'document' => null])->refresh();
+            $client = Client::factory()->for($user)->create(['document' => null])->refresh();
             $attributes = $client->getAttributes();
             $this->patchJson('/api/v1/clients/'.$client->id, ['document' => '529.982.247-25'])
                 ->assertUnprocessable()->assertJsonValidationErrors('document');
@@ -193,7 +193,7 @@ class ClientOwnershipTest extends TestCase
         $owner = User::factory()->create();
         Client::factory()->create(['document' => '52998224725']);
         Client::factory()->create(['user_id' => null, 'document' => '52998224725']);
-        $client = Client::factory()->create(['user_id' => $owner->id, 'document' => null]);
+        $client = Client::factory()->for($owner)->create(['document' => null]);
         Sanctum::actingAs($owner);
 
         $this->patchJson('/api/v1/clients/'.$client->id, ['document' => '529.982.247-25'])

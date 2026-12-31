@@ -239,7 +239,7 @@ class ClientHttpContractTest extends TestCase
         });
 
         $this->postJson('/api/v1/__contract/duplicate-user')
-            ->assertStatus(500)
+            ->assertInternalServerError()
             ->assertJsonMissingPath('errors.document');
     }
 
@@ -253,7 +253,7 @@ class ClientHttpContractTest extends TestCase
         });
 
         $this->postJson('/__contract/web-duplicate-client')
-            ->assertStatus(500)
+            ->assertInternalServerError()
             ->assertJsonMissingPath('errors.document');
     }
 
@@ -264,7 +264,7 @@ class ClientHttpContractTest extends TestCase
             throw new RuntimeException('Simulated unexpected error.');
         });
 
-        $response = $this->getJson('/api/v1/__contract/unexpected-error')->assertStatus(500);
+        $response = $this->getJson('/api/v1/__contract/unexpected-error')->assertInternalServerError();
 
         $this->assertNotSame('Cliente não encontrado.', $response->json('message'));
     }
