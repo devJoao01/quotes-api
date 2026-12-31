@@ -230,7 +230,7 @@ class ShareMaterialsTest extends TestCase
     {
         $version = $this->draft();
         $version->update(['status' => 'sent', 'sent_at' => now()]);
-        $this->postJson($this->link($version), ['decision' => 'approved'])->assertStatus(405);
+        $this->postJson($this->link($version), ['decision' => 'approved'])->assertMethodNotAllowed();
         $this->assertSame('sent', $version->fresh()->status);
         $this->assertNull($version->quote->fresh()->approved_version_id);
     }
