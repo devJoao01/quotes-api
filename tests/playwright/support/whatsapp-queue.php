@@ -181,7 +181,7 @@ function whatsappQueueProcess(array $input): array
             'pdf_host' => $job instanceof SendQuoteWhatsApp
                 && parse_url($job->pdfUrl, PHP_URL_HOST) === parse_url($origin, PHP_URL_HOST),
         ];
-        $failedChecks = array_keys(array_filter($checks, static fn (bool $passed): bool => ! $passed));
+        $failedChecks = collect($checks)->reject()->keys()->all();
         if ($failedChecks !== []) {
             throw new LogicException('Real-send job guard failed checks: '.implode(', ', $failedChecks).'.');
         }
@@ -346,7 +346,7 @@ function whatsappQueueMessages(): array
 {
     $messages = Redis::connection('default')->lrange('queues:whatsapp', 0, -1);
 
-    return array_values(array_filter($messages, 'is_string'));
+    return collect($messages)->filter(static fn (mixed $message): bool => is_string($message))->values()->all();
 }
 
 function whatsappQueuePendingCount(): int
