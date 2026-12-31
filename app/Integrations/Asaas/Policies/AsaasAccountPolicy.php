@@ -10,10 +10,15 @@ use Illuminate\Auth\Access\Response;
 
 class AsaasAccountPolicy
 {
-    public function delete(User $user, AsaasAccount $asaasAccount): Response
+    public function view(User $user, AsaasAccount $asaasAccount): Response
     {
         return $asaasAccount->user()->whereKey($user->getKey())->exists()
             ? Response::allow()
             : Response::denyAsNotFound();
+    }
+
+    public function delete(User $user, AsaasAccount $asaasAccount): Response
+    {
+        return $this->view($user, $asaasAccount);
     }
 }

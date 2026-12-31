@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'customer_consulted' => 'Cadastro do cliente no Asaas consultado com sucesso.',
     'listed' => 'Conexões Asaas consultadas com sucesso.',
     'connected' => 'Conta Asaas conectada com sucesso.',
     'disconnected' => 'Conta Asaas desconectada deste sistema. A conta no Asaas não foi encerrada.',
