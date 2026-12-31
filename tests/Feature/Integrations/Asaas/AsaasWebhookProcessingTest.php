@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Tests\Feature\Integrations\Asaas;
 
 use App\Integrations\Asaas\Exceptions\AsaasRequestException;
-use App\Integrations\Asaas\Jobs\ProcessAsaasWebhook;
-use App\Integrations\Asaas\Models\AsaasPayment;
-use App\Integrations\Asaas\Models\AsaasWebhookEvent;
-use App\Integrations\Asaas\Services\AsaasWebhookProcessor;
+use App\Integrations\Asaas\Payment\Models\AsaasPayment;
+use App\Integrations\Asaas\Webhook\Jobs\ProcessAsaasWebhook;
+use App\Integrations\Asaas\Webhook\Models\AsaasWebhookEvent;
+use App\Integrations\Asaas\Webhook\Services\AsaasWebhookProcessor;
 use App\Modules\Auth\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\Request;

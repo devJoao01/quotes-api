@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Integrations\Asaas;
 
-use App\Integrations\Asaas\Models\AsaasAccount;
-use App\Integrations\Asaas\Models\AsaasCustomer;
-use App\Integrations\Asaas\Models\AsaasPayment;
+use App\Integrations\Asaas\Account\Models\AsaasAccount;
+use App\Integrations\Asaas\Customer\Models\AsaasCustomer;
+use App\Integrations\Asaas\Payment\Models\AsaasPayment;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;

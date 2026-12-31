@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Integrations\Asaas;
 
-use App\Integrations\Asaas\Models\AsaasAccount;
-use App\Integrations\Asaas\Models\AsaasCustomer;
-use App\Integrations\Asaas\Models\AsaasPayment;
+use App\Integrations\Asaas\Account\Models\AsaasAccount;
+use App\Integrations\Asaas\Customer\Models\AsaasCustomer;
+use App\Integrations\Asaas\Payment\Models\AsaasPayment;
+use App\Integrations\Asaas\Payment\Services\AsaasPaymentService;
 use App\Integrations\Asaas\Services\AsaasClientFactory;
-use App\Integrations\Asaas\Services\AsaasPaymentService;
 use App\Modules\Auth\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;

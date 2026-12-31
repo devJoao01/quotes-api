@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Integrations\Asaas;
 
-use App\Integrations\Asaas\Contracts\PaymentGatewayContract;
+use App\Integrations\Asaas\Account\Models\AsaasAccount;
 use App\Integrations\Asaas\Exceptions\AsaasRequestException;
-use App\Integrations\Asaas\Models\AsaasAccount;
+use App\Integrations\Asaas\Payment\Contracts\PaymentGatewayContract;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use InvalidArgumentException;

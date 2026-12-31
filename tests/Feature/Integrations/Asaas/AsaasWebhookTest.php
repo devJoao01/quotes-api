@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Integrations\Asaas;
 
-use App\Integrations\Asaas\Jobs\ProcessAsaasWebhook;
-use App\Integrations\Asaas\Models\AsaasAccount;
-use App\Integrations\Asaas\Services\AsaasWebhookService;
+use App\Integrations\Asaas\Account\Models\AsaasAccount;
+use App\Integrations\Asaas\Webhook\Jobs\ProcessAsaasWebhook;
+use App\Integrations\Asaas\Webhook\Services\AsaasWebhookService;
 use App\Modules\Auth\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Bus;

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Integrations\Asaas;
 
-use App\Integrations\Asaas\Models\AsaasAccount;
-use App\Integrations\Asaas\Services\AsaasAccountService;
+use App\Integrations\Asaas\Account\Models\AsaasAccount;
+use App\Integrations\Asaas\Account\Services\AsaasAccountService;
 use App\Integrations\Asaas\Services\AsaasClientFactory;
 use App\Modules\Auth\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Integrations\Asaas;
 
-use App\Integrations\Asaas\Models\AsaasAccount;
-use App\Integrations\Asaas\Models\AsaasPayment;
-use App\Integrations\Asaas\Services\AsaasPaymentCreationService;
+use App\Integrations\Asaas\Account\Models\AsaasAccount;
+use App\Integrations\Asaas\Payment\Models\AsaasPayment;
+use App\Integrations\Asaas\Payment\Services\AsaasPaymentCreationService;
 use App\Modules\Auth\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\Request;

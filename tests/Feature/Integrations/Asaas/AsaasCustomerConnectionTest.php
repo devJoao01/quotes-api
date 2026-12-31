@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Integrations\Asaas;
 
-use App\Integrations\Asaas\Models\AsaasAccount;
-use App\Integrations\Asaas\Models\AsaasCustomer;
+use App\Integrations\Asaas\Account\Models\AsaasAccount;
+use App\Integrations\Asaas\Customer\Models\AsaasCustomer;
 use App\Modules\Auth\Models\User;
 use App\Modules\Clients\Models\Client;
 use Carbon\CarbonImmutable;

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Integrations\Asaas;
 
-use App\Integrations\Asaas\Contracts\CustomerGatewayContract;
+use App\Integrations\Asaas\Account\Models\AsaasAccount;
+use App\Integrations\Asaas\Customer\Contracts\CustomerGatewayContract;
 use App\Integrations\Asaas\Exceptions\AsaasRequestException;
-use App\Integrations\Asaas\Models\AsaasAccount;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
