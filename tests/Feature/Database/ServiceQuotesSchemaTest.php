@@ -68,7 +68,7 @@ class ServiceQuotesSchemaTest extends TestCase
 
         $this->assertInstanceOf($modelClass, $model);
         $this->assertTrue($model->exists);
-        $this->assertNotNull($model->fresh());
+        $this->assertModelExists($model);
     }
 
     /**
