@@ -43,4 +43,10 @@ class AsaasAccount extends Model
     {
         return $this->hasMany(AsaasCustomer::class);
     }
+
+    /** @return HasMany<AsaasPayment, $this> */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(AsaasPayment::class);
+    }
 }
