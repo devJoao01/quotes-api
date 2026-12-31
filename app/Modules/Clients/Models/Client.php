@@ -2,6 +2,7 @@
 
 namespace App\Modules\Clients\Models;
 
+use App\Integrations\Asaas\Models\AsaasCustomer;
 use App\Modules\Auth\Models\User;
 use App\Modules\Clients\Policies\ClientPolicy;
 use App\Modules\Quotes\Models\Quote;
@@ -54,5 +55,11 @@ class Client extends Model
     public function quotes(): HasMany
     {
         return $this->hasMany(Quote::class);
+    }
+
+    /** @return HasMany<AsaasCustomer, $this> */
+    public function asaasCustomers(): HasMany
+    {
+        return $this->hasMany(AsaasCustomer::class);
     }
 }

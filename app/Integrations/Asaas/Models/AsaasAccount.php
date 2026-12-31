@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['environment', 'agency', 'account', 'account_digit', 'api_key', 'connection_version', 'verified_at', 'disconnected_at'])]
 #[Hidden(['api_key'])]
@@ -35,5 +36,11 @@ class AsaasAccount extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** @return HasMany<AsaasCustomer, $this> */
+    public function customers(): HasMany
+    {
+        return $this->hasMany(AsaasCustomer::class);
     }
 }
