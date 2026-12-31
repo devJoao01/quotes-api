@@ -70,7 +70,7 @@ class UpdateQuoteTest extends TestCase
             ->assertJsonPath('data.versions.1.items.1.description', 'Execução');
 
         $this->assertSame($historyAttributes, $history->fresh()->getAttributes());
-        $this->assertDatabaseMissing('quote_items', ['id' => $item->id]);
+        $this->assertModelMissing($item);
         $this->assertSame(200000, $version->fresh()->total_cents);
     }
 
@@ -88,7 +88,7 @@ class UpdateQuoteTest extends TestCase
 
         $this->patchJson('/api/v1/quotes/'.$version->quote_id, ['items' => []])
             ->assertOk()->assertJsonPath('data.versions.0.items', []);
-        $this->assertDatabaseMissing('quote_items', ['id' => $item->id]);
+        $this->assertModelMissing($item);
     }
 
     public function test_items_only_update_also_updates_version_and_quote_timestamps(): void

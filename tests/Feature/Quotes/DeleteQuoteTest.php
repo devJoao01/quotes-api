@@ -55,10 +55,10 @@ class DeleteQuoteTest extends TestCase
             'Authorization' => 'Bearer '.$token->plainTextToken,
         ])->assertOk()->assertExactJson(['message' => __('quotes.deleted')]);
 
-        $this->assertDatabaseMissing('quotes', ['id' => $version->quote_id]);
-        $this->assertDatabaseMissing('quote_versions', ['id' => $version->id]);
+        $this->assertModelMissing($version->quote);
+        $this->assertModelMissing($version);
         foreach ($items as $item) {
-            $this->assertDatabaseMissing('quote_items', ['id' => $item->id]);
+            $this->assertModelMissing($item);
         }
         $this->assertSame($clientAttributes, $client->fresh()->getAttributes());
         $this->assertModelExists($other);

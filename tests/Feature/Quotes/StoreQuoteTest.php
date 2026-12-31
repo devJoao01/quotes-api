@@ -236,7 +236,7 @@ class StoreQuoteTest extends TestCase
 
         $this->assertSame($transactionLevel, DB::transactionLevel());
         $this->assertSame($counts, [Quote::query()->count(), QuoteVersion::query()->count(), QuoteItem::query()->count()]);
-        $this->assertDatabaseHas('clients', ['id' => $client->id]);
+        $this->assertModelExists($client);
     }
 
     /** @return array{client_id: int|null, service_address: string, description: string, total_cents: int} */
