@@ -2,8 +2,8 @@
 
 namespace Database\Factories;
 
-use App\Integrations\Asaas\Models\AsaasAccount;
-use App\Integrations\Asaas\Models\AsaasWebhookEvent;
+use App\Integrations\Asaas\Account\Models\AsaasAccount;
+use App\Integrations\Asaas\Webhook\Models\AsaasWebhookEvent;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**

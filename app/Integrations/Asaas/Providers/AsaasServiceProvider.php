@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Integrations\Asaas\Providers;
 
-use App\Integrations\Asaas\Contracts\CustomerGatewayContract;
-use App\Integrations\Asaas\Contracts\PaymentGatewayContract;
-use App\Integrations\Asaas\Models\AsaasAccount;
+use App\Integrations\Asaas\Account\Models\AsaasAccount;
+use App\Integrations\Asaas\Customer\Contracts\CustomerGatewayContract;
+use App\Integrations\Asaas\Payment\Contracts\PaymentGatewayContract;
 use App\Integrations\Asaas\Services\AsaasClientFactory;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Client\PendingRequest;

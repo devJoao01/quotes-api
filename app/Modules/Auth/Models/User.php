@@ -2,7 +2,7 @@
 
 namespace App\Modules\Auth\Models;
 
-use App\Integrations\Asaas\Models\AsaasAccount;
+use App\Integrations\Asaas\Account\Models\AsaasAccount;
 use App\Modules\Clients\Models\Client;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;

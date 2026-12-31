@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use App\Integrations\Asaas\Http\Controllers\AsaasAccountController;
-use App\Integrations\Asaas\Http\Controllers\AsaasCustomerController;
-use App\Integrations\Asaas\Http\Controllers\AsaasCustomerLookupController;
-use App\Integrations\Asaas\Http\Controllers\AsaasPaymentController;
-use App\Integrations\Asaas\Http\Controllers\AsaasWebhookController;
+use App\Integrations\Asaas\Account\Http\Controllers\AsaasAccountController;
+use App\Integrations\Asaas\Customer\Http\Controllers\AsaasCustomerController;
+use App\Integrations\Asaas\Customer\Http\Controllers\AsaasCustomerLookupController;
+use App\Integrations\Asaas\Payment\Http\Controllers\AsaasPaymentController;
+use App\Integrations\Asaas\Webhook\Http\Controllers\AsaasWebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('webhooks/asaas/{asaasAccount}', [AsaasWebhookController::class, 'receive'])

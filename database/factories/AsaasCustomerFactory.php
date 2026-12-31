@@ -2,8 +2,8 @@
 
 namespace Database\Factories;
 
-use App\Integrations\Asaas\Models\AsaasAccount;
-use App\Integrations\Asaas\Models\AsaasCustomer;
+use App\Integrations\Asaas\Account\Models\AsaasAccount;
+use App\Integrations\Asaas\Customer\Models\AsaasCustomer;
 use App\Modules\Auth\Models\User;
 use App\Modules\Clients\Models\Client;
 use Illuminate\Database\Eloquent\Factories\Factory;

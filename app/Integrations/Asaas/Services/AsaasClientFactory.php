@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Integrations\Asaas\Services;
 
-use App\Integrations\Asaas\Adapters\AsaasCustomerAdapter;
-use App\Integrations\Asaas\Adapters\AsaasPaymentAdapter;
-use App\Integrations\Asaas\Contracts\CustomerGatewayContract;
-use App\Integrations\Asaas\Contracts\PaymentGatewayContract;
+use App\Integrations\Asaas\Account\Models\AsaasAccount;
+use App\Integrations\Asaas\Customer\Adapters\AsaasCustomerAdapter;
+use App\Integrations\Asaas\Customer\Contracts\CustomerGatewayContract;
 use App\Integrations\Asaas\Exceptions\AsaasConnectionChangedException;
-use App\Integrations\Asaas\Models\AsaasAccount;
+use App\Integrations\Asaas\Payment\Adapters\AsaasPaymentAdapter;
+use App\Integrations\Asaas\Payment\Contracts\PaymentGatewayContract;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use LogicException;

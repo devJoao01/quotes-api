@@ -2,9 +2,9 @@
 
 namespace Database\Factories;
 
-use App\Integrations\Asaas\Models\AsaasAccount;
-use App\Integrations\Asaas\Models\AsaasCustomer;
-use App\Integrations\Asaas\Models\AsaasPayment;
+use App\Integrations\Asaas\Account\Models\AsaasAccount;
+use App\Integrations\Asaas\Customer\Models\AsaasCustomer;
+use App\Integrations\Asaas\Payment\Models\AsaasPayment;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 

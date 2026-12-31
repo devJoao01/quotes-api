@@ -2,7 +2,7 @@
 
 namespace Database\Factories;
 
-use App\Integrations\Asaas\Models\AsaasAccount;
+use App\Integrations\Asaas\Account\Models\AsaasAccount;
 use App\Modules\Auth\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;

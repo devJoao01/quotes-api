@@ -2,7 +2,7 @@
 
 namespace App\Modules\Clients\Models;
 
-use App\Integrations\Asaas\Models\AsaasCustomer;
+use App\Integrations\Asaas\Customer\Models\AsaasCustomer;
 use App\Modules\Auth\Models\User;
 use App\Modules\Clients\Policies\ClientPolicy;
 use App\Modules\Quotes\Models\Quote;
