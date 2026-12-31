@@ -28,16 +28,20 @@ class AsaasClientFactory
 
     public function payment(AsaasAccount $account): PaymentGatewayContract
     {
-        return new AsaasPaymentAdapter(new AsaasHttpClient($this->forAccount($account)));
+        return new AsaasPaymentAdapter(new AsaasHttpClient($this->forAccount($account, $account->connection_version)));
     }
 
-    private function forAccount(AsaasAccount $account): PendingRequest
+    private function forAccount(AsaasAccount $account, ?string $expectedVersion = null): PendingRequest
     {
         if ($account->exists) {
             $account = $account->fresh();
             if ($account === null) {
                 throw new LogicException('A connected Asaas account is required.');
             }
+        }
+
+        if ($expectedVersion !== null && $account->connection_version !== $expectedVersion) {
+            throw new AsaasConnectionChangedException('The Asaas connection has changed. Resolve a fresh account gateway.');
         }
 
         $apiKey = $account->api_key;

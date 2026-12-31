@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'payment_conflict' => 'A referência desta cobrança já está em uso com dados diferentes ou não pôde ser vinculada com segurança.',
+    'payment_uncertain' => 'Há uma tentativa de cobrança em andamento ou sem confirmação. Não será criada outra cobrança automaticamente.',
+    'payment_customer_unavailable' => 'O cliente precisa ter um vínculo válido e atualizado com esta conta Asaas antes da cobrança.',
     'customer_connected' => 'Cliente vinculado à conta Asaas com sucesso.',
     'customer_missing' => 'O cadastro vinculado não está mais disponível no Asaas. Confira antes de criar outro cadastro.',
     'customer_ambiguous' => 'Há mais de um cadastro para este documento no Asaas. Resolva a duplicidade antes de vincular.',
