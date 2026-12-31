@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'payment_created' => 'Cobrança Pix criada ou recuperada com sucesso.',
+    'payment_consulted' => 'Registro local da cobrança consultado com sucesso.',
+    'payment_qr_consulted' => 'QR Code Pix consultado com sucesso.',
+    'payment_qr_unavailable' => 'O QR Code não está disponível para esta cobrança. Confira o estado da cobrança antes de continuar.',
     'payment_conflict' => 'A referência desta cobrança já está em uso com dados diferentes ou não pôde ser vinculada com segurança.',
     'payment_uncertain' => 'Há uma tentativa de cobrança em andamento ou sem confirmação. Não será criada outra cobrança automaticamente.',
     'payment_customer_unavailable' => 'O cliente precisa ter um vínculo válido e atualizado com esta conta Asaas antes da cobrança.',

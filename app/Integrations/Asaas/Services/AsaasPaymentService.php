@@ -44,7 +44,10 @@ class AsaasPaymentService
                 'description' => $payment->description,
             ]);
 
-            return $this->creation->complete($payment, $response);
+            $result = $this->creation->complete($payment, $response);
+            $result->wasRecentlyCreated = true;
+
+            return $result;
         } catch (AsaasConnectionChangedException) {
             $this->creation->fail($payment, false);
             throw ValidationException::withMessages(['asaas_account' => __('asaas.connection_changed')]);
