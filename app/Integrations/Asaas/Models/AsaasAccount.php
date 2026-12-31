@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['environment', 'agency', 'account', 'account_digit', 'api_key', 'connection_version', 'verified_at', 'disconnected_at'])]
-#[Hidden(['api_key'])]
+#[Hidden(['api_key', 'webhook_token'])]
 #[UseFactory(AsaasAccountFactory::class)]
 #[UsePolicy(AsaasAccountPolicy::class)]
 class AsaasAccount extends Model
@@ -27,6 +27,7 @@ class AsaasAccount extends Model
     {
         return [
             'api_key' => 'encrypted',
+            'webhook_token' => 'hashed',
             'verified_at' => 'immutable_datetime',
             'disconnected_at' => 'immutable_datetime',
         ];
@@ -48,5 +49,11 @@ class AsaasAccount extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(AsaasPayment::class);
+    }
+
+    /** @return HasMany<AsaasWebhookEvent, $this> */
+    public function webhookEvents(): HasMany
+    {
+        return $this->hasMany(AsaasWebhookEvent::class);
     }
 }

@@ -58,11 +58,12 @@ class AsaasAccountService
             User::query()->whereKey($account->user_id)->lockForUpdate()->firstOrFail();
             $connection = AsaasAccount::query()->whereKey($account->getKey())->lockForUpdate()->firstOrFail();
 
-            $connection->update([
+            $connection->forceFill([
                 'api_key' => null,
+                'webhook_token' => null,
                 'connection_version' => (string) Str::uuid(),
                 'disconnected_at' => $connection->disconnected_at ?? now(),
-            ]);
+            ])->save();
         });
     }
 }

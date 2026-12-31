@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'webhook_unauthorized' => 'Não foi possível autenticar este webhook.',
     'payment_created' => 'Cobrança Pix criada ou recuperada com sucesso.',
     'payment_consulted' => 'Registro local da cobrança consultado com sucesso.',
     'payment_qr_consulted' => 'QR Code Pix consultado com sucesso.',

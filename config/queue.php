@@ -30,6 +30,14 @@ return [
     */
 
     'connections' => [
+        'asaas_webhooks' => [
+            'driver' => 'database',
+            'connection' => null,
+            'table' => 'jobs',
+            'queue' => 'asaas-webhooks',
+            'retry_after' => 90,
+            'after_commit' => false,
+        ],
 
         'sync' => [
             'driver' => 'sync',
