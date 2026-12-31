@@ -14,4 +14,7 @@ interface CustomerGatewayContract
 
     /** @return array{external_id: string, name: string, document: string, email: string|null, phone: string|null, external_reference: string|null, deleted: bool}|null */
     public function find(string $externalId): ?array;
+
+    /** @return array{status: 'not_found'|'found'|'ambiguous', customer: array{external_id: string, name: string, document: string, email: string|null, phone: string|null, external_reference: string|null, deleted: bool}|null} */
+    public function findByDocument(string $document): array;
 }

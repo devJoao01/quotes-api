@@ -65,18 +65,73 @@ class AsaasCustomerAdapter implements CustomerGatewayContract
         return $customer;
     }
 
+    /** @return array{status: 'not_found'|'found'|'ambiguous', customer: array{external_id: string, name: string, document: string, email: string|null, phone: string|null, external_reference: string|null, deleted: bool}|null} */
+    public function findByDocument(string $document): array
+    {
+        $validator = Validator::make(['document' => $document], [
+            'document' => ['required', 'string', 'regex:/^(?:[0-9]{11}|[0-9]{14})$/D'],
+        ]);
+        if ($validator->fails()) {
+            throw new InvalidArgumentException('Invalid customer document for the payment gateway.');
+        }
+
+        $operation = 'find_customer_by_document';
+        $response = $this->request('GET', 'customers', [
+            'cpfCnpj' => $document,
+            'limit' => 2,
+            'offset' => 0,
+        ], $operation);
+        $data = $response->json();
+        $validator = Validator::make(['result' => $data], [
+            'result' => ['required', 'array'],
+            'result.object' => ['required', 'string', 'in:list'],
+            'result.hasMore' => ['required', 'boolean:strict'],
+            'result.totalCount' => ['required', 'integer:strict', 'min:0'],
+            'result.limit' => ['required', 'integer:strict', 'between:1,2'],
+            'result.offset' => ['required', 'integer:strict', 'in:0'],
+            'result.data' => ['present', 'array', 'list', 'max:2'],
+        ]);
+        if ($validator->fails()) {
+            throw new AsaasRequestException($operation, 'invalid_response', $response->status());
+        }
+
+        $count = count($data['data']);
+        if ($count !== min($data['totalCount'], $data['limit'])
+            || $data['hasMore'] !== ($data['totalCount'] > $count)) {
+            throw new AsaasRequestException($operation, 'invalid_response', $response->status());
+        }
+
+        $customers = collect($data['data'])->map(function (mixed $customerData) use ($response, $operation, $document): array {
+            $customer = $this->formatCustomerData($customerData, $response, $operation, false);
+            if ($customer['document'] !== $document || $customer['deleted']) {
+                throw new AsaasRequestException($operation, 'invalid_response', $response->status());
+            }
+
+            return $customer;
+        });
+
+        if ($count > 1 || $data['hasMore'] || $data['totalCount'] > 1) {
+            return ['status' => 'ambiguous', 'customer' => null];
+        }
+
+        return $count === 0
+            ? ['status' => 'not_found', 'customer' => null]
+            : ['status' => 'found', 'customer' => $customers->sole()];
+    }
+
     /** @param array<string, mixed> $data */
-    private function request(string $method, string $path, array $data = []): Response
+    private function request(string $method, string $path, array $data = [], ?string $operation = null): Response
     {
         $creating = $method === 'POST';
-        $operation = $creating ? 'create_customer' : 'find_customer';
+        $operation ??= $creating ? 'create_customer' : 'find_customer';
         try {
-            $response = $this->client->send($method, $path, $creating ? ['json' => $data] : []);
+            $options = $creating ? ['json' => $data] : ($data === [] ? [] : ['query' => $data]);
+            $response = $this->client->send($method, $path, $options);
         } catch (ConnectionException) {
             throw new AsaasRequestException($operation, 'connection', outcomeUnknown: $creating);
         }
 
-        if ($response->successful() || (! $creating && $response->notFound())) {
+        if ($response->successful() || ($operation === 'find_customer' && $response->notFound())) {
             return $response;
         }
 
@@ -128,7 +183,12 @@ class AsaasCustomerAdapter implements CustomerGatewayContract
     /** @return array{external_id: string, name: string, document: string, email: string|null, phone: string|null, external_reference: string|null, deleted: bool} */
     private function formatCustomer(Response $response, string $operation, bool $creating): array
     {
-        $data = $response->json();
+        return $this->formatCustomerData($response->json(), $response, $operation, $creating);
+    }
+
+    /** @return array{external_id: string, name: string, document: string, email: string|null, phone: string|null, external_reference: string|null, deleted: bool} */
+    private function formatCustomerData(mixed $data, Response $response, string $operation, bool $creating): array
+    {
         $validator = Validator::make(['customer' => $data], [
             'customer' => ['required', 'array'],
             'customer.id' => ['required', 'string', 'regex:/^cus_[a-zA-Z0-9]+$/D'],
