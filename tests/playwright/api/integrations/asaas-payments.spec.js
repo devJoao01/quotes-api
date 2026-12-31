@@ -18,6 +18,7 @@ test('cobranças Pix exigem autenticação antes de consultar registros ou chama
         await request.post(`${prefix}/clients/1/payments`, { data: {} }),
         await request.get(`${prefix}/payments/1`),
         await request.get(`${prefix}/payments/1/pix-qr-code`),
+        await request.post(`${prefix}/payments/1/recover`, { data: {} }),
         await request.post(`${prefix}/webhook-token`, { data: {} }),
     ];
     for (const response of responses) {
