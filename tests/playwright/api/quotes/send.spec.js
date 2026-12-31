@@ -191,12 +191,18 @@ test.describe('Link assinado de orçamento', { tag: ['@api', '@quotes'] }, () =>
         expect(typeof prerequisites.pdf_template_configured).toBe('boolean');
         expect(new URL(baseURL).protocol).toBe('http:');
 
-        let expectedError = 'Configure um endereço HTTPS público antes de enviar o link pelo WhatsApp.';
-        if (!prerequisites.enabled) {
-            expectedError = 'O envio de orçamentos por WhatsApp ainda não está habilitado.';
-        } else if (!prerequisites.pdf_template_configured) {
-            expectedError = 'Configure um modelo aprovado do WhatsApp com nome do cliente, número do orçamento e links de aprovação e PDF antes de enviar.';
-        }
+        const prerequisiteError = () => {
+            if (!prerequisites.enabled) {
+                return 'O envio de orçamentos por WhatsApp ainda não está habilitado.';
+            }
+
+            if (!prerequisites.pdf_template_configured) {
+                return 'Configure um modelo aprovado do WhatsApp com nome do cliente, número do orçamento e links de aprovação e PDF antes de enviar.';
+            }
+
+            return 'Configure um endereço HTTPS público antes de enviar o link pelo WhatsApp.';
+        };
+        const expectedError = prerequisiteError();
 
         await test.step('rejeitar o disparo sem publicar o orçamento', async () => {
             const response = await authenticatedRequest.post(`${path}/send`, {

@@ -3,6 +3,18 @@ import { test as base, expect } from '@playwright/test';
 import { makeClientData } from './clients.js';
 import { testDatabase } from '../support/database.js';
 
+async function cleanupOwnedQuote({ ownedRequest, baseURL, client, quote, quoteIdentity, allowQuoteSharing, allowQuoteDecision }) {
+    if (allowQuoteSharing) {
+        expect(testDatabase('cleanup-approval-quote', {
+            client: { id: client.id, name: client.name, document: client.document, created_at: client.created_at },
+            quote: quoteIdentity, allowDecision: allowQuoteDecision,
+        }, baseURL).deleted).toBe(true);
+        return;
+    }
+
+    expect((await ownedRequest.delete(`/api/v1/quotes/${quote.id}`)).status()).toBe(200);
+}
+
 export const test = base.extend({
     allowQuoteSharing: [false, { option: true }],
     allowQuoteDecision: [false, { option: true }],
@@ -60,14 +72,7 @@ export const test = base.extend({
                     const response = await ownedRequest.delete(`/api/v1/quotes/${quote.id}/materials/${id}`);
                     expect([200, 404], 'Limpar somente material criado nesta execução').toContain(response.status());
                 }
-                if (allowQuoteSharing) {
-                    expect(testDatabase('cleanup-approval-quote', {
-                        client: { id: client.id, name: client.name, document: client.document, created_at: client.created_at },
-                        quote: quoteIdentity, allowDecision: allowQuoteDecision,
-                    }, baseURL).deleted).toBe(true);
-                } else {
-                    expect((await ownedRequest.delete(`/api/v1/quotes/${quote.id}`)).status()).toBe(200);
-                }
+                await cleanupOwnedQuote({ ownedRequest, baseURL, client, quote, quoteIdentity, allowQuoteSharing, allowQuoteDecision });
                 expect((await ownedRequest.get(`/api/v1/quotes/${quote.id}`)).status()).toBe(404);
             }
             if (client) {

@@ -191,11 +191,16 @@ class AsaasCustomerAdapterTest extends TestCase
         });
         foreach (['create', 'find'] as $operation) {
             try {
-                if ($operation === 'create') {
-                    $this->gateway()->create($this->input());
-                } else {
+                $invokeOperation = function () use ($operation): void {
+                    if ($operation === 'create') {
+                        $this->gateway()->create($this->input());
+
+                        return;
+                    }
+
                     $this->gateway()->find('cus_test123');
-                }
+                };
+                $invokeOperation();
                 $this->fail('Expected connection failure.');
             } catch (AsaasRequestException $exception) {
                 $this->assertSame('connection', $exception->category);

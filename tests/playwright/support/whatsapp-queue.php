@@ -7,6 +7,7 @@ use App\Modules\Quotes\Models\Quote;
 use App\Modules\Quotes\Models\QuoteVersion;
 use App\Modules\Quotes\Services\QuoteService;
 use Illuminate\Console\Command;
+use Illuminate\Redis\Connections\Connection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -295,11 +296,7 @@ function whatsappQueueCleanup(array $input): array
 
             $payload = json_decode($message, true);
             $jobUuid = is_array($payload) ? ($payload['uuid'] ?? null) : null;
-            if ($state === 'ready') {
-                $redis->lrem($key, 1, $message);
-            } else {
-                $redis->zrem($key, $message);
-            }
+            whatsappQueueRemoveMessage($redis, $state, $key, $message);
             if (is_string($jobUuid) && Str::isUuid($jobUuid)) {
                 DB::table((string) config('queue.failed.table'))->where('uuid', $jobUuid)->delete();
             }
@@ -316,6 +313,17 @@ function whatsappQueueCleanup(array $input): array
     }
 
     return ['removed_jobs' => $removedJobs];
+}
+
+function whatsappQueueRemoveMessage(Connection $redis, string $state, string $key, string $message): void
+{
+    if ($state === 'ready') {
+        $redis->lrem($key, 1, $message);
+
+        return;
+    }
+
+    $redis->zrem($key, $message);
 }
 
 function whatsappQueueAssertEnvironment(): void
@@ -469,7 +477,11 @@ function whatsappQueueLogFiles(): array
 
         if ($driver === 'daily') {
             $paths = [...$paths, ...(glob(preg_replace('/\.log$/', '-*.log', $logPath) ?: $logPath) ?: [])];
-        } elseif (is_file($logPath)) {
+
+            continue;
+        }
+
+        if (is_file($logPath)) {
             $paths[] = $logPath;
         }
     }

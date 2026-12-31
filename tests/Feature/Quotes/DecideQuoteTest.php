@@ -66,9 +66,11 @@ class DecideQuoteTest extends TestCase
         $this->assertSame($decision === 'approved' ? $version->id : null, $quote->fresh()->approved_version_id);
         if ($decision === 'approved') {
             $this->assertTrue($fresh->approved_at->equalTo(now()));
-        } else {
-            $this->assertNull($fresh->approved_at);
+
+            return;
         }
+
+        $this->assertNull($fresh->approved_at);
     }
 
     public static function successfulDecisions(): array

@@ -276,9 +276,11 @@ class MaterialSuggestionTest extends TestCase
 
         if ($retryAfter === null) {
             $response->assertHeaderMissing('Retry-After');
-        } else {
-            $response->assertHeader('Retry-After', (string) $retryAfter);
+
+            return;
         }
+
+        $response->assertHeader('Retry-After', (string) $retryAfter);
     }
 
     /**

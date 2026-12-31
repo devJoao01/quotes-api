@@ -42,21 +42,29 @@ class WhatsAppWebhookService
                         continue;
                     }
 
-                    $context = [
-                        'provider_message_id' => $status['id'],
-                        'status' => $status['status'],
-                        'provider_timestamp' => $status['timestamp'],
-                    ];
-
-                    if ($status['status'] === 'failed') {
-                        $errors = is_array($status['errors'] ?? null) ? $status['errors'] : [];
-                        $context['error_codes'] = array_values(array_filter(Arr::pluck($errors, 'code'), is_int(...)));
-                        Log::warning('whatsapp.webhook.status', $context);
-                    } else {
-                        Log::info('whatsapp.webhook.status', $context);
-                    }
+                    $this->logStatus($status);
                 }
             }
         }
+    }
+
+    /** @param array<string, mixed> $status */
+    private function logStatus(array $status): void
+    {
+        $context = [
+            'provider_message_id' => $status['id'],
+            'status' => $status['status'],
+            'provider_timestamp' => $status['timestamp'],
+        ];
+
+        if ($status['status'] === 'failed') {
+            $errors = is_array($status['errors'] ?? null) ? $status['errors'] : [];
+            $context['error_codes'] = array_values(array_filter(Arr::pluck($errors, 'code'), is_int(...)));
+            Log::warning('whatsapp.webhook.status', $context);
+
+            return;
+        }
+
+        Log::info('whatsapp.webhook.status', $context);
     }
 }
