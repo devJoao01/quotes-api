@@ -35,7 +35,7 @@ class ReceiveAsaasWebhookRequest extends FormRequest
             'id' => ['required', 'string', 'max:255'],
             'event' => ['required', 'string', 'max:80', 'regex:/^[A-Z][A-Z0-9_]+$/D'],
             'payment' => ['required_if:event,PAYMENT_CREATED,PAYMENT_UPDATED,PAYMENT_CONFIRMED,PAYMENT_RECEIVED,PAYMENT_OVERDUE,PAYMENT_DELETED,PAYMENT_RESTORED,PAYMENT_REFUNDED,PAYMENT_REFUND_IN_PROGRESS,PAYMENT_REFUND_REQUESTED,PAYMENT_RECEIVED_IN_CASH', 'array'],
-            'payment.id' => ['required_with:payment', 'string', 'regex:/^pay_[a-zA-Z0-9]+$/D', 'max:255'],
+            'payment.id' => ['required_with:payment', 'string', 'regex:/^pay_[a-zA-Z0-9_]+$/D', 'max:255'],
             'payment.externalReference' => ['sometimes', 'nullable', 'string', 'max:255'],
         ];
     }

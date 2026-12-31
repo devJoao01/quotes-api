@@ -86,7 +86,7 @@ class AsaasPaymentAdapter implements PaymentGatewayContract
     private function validateId(string $externalId): void
     {
         $validator = Validator::make(['id' => $externalId], [
-            'id' => ['required', 'string', 'regex:/^pay_[a-zA-Z0-9]+$/D'],
+            'id' => ['required', 'string', 'regex:/^pay_[a-zA-Z0-9_]+$/D', 'max:255'],
         ]);
         if ($validator->fails()) {
             throw new InvalidArgumentException('Invalid payment identifier for the payment gateway.');
@@ -98,7 +98,7 @@ class AsaasPaymentAdapter implements PaymentGatewayContract
     {
         $validator = Validator::make(['payment' => $response->json()], [
             'payment' => ['required', 'array'],
-            'payment.id' => ['required', 'string', 'regex:/^pay_[a-zA-Z0-9]+$/D'],
+            'payment.id' => ['required', 'string', 'regex:/^pay_[a-zA-Z0-9_]+$/D', 'max:255'],
             'payment.customer' => ['required', 'string', 'regex:/^cus_[a-zA-Z0-9]+$/D'],
             'payment.billingType' => ['required', 'string', 'in:PIX'],
             'payment.value' => ['required', 'numeric', 'decimal:0,2', 'between:0.01,9999999999.99'],
