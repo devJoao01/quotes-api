@@ -52,6 +52,10 @@ class ClientService
                 ]);
             }
 
+            if ($client->asaasCustomers()->exists()) {
+                throw ValidationException::withMessages(['client' => __('clients.has_asaas_customers')]);
+            }
+
             $this->clientRepository->delete($client);
         });
     }

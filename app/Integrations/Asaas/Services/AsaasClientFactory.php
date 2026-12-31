@@ -6,6 +6,7 @@ namespace App\Integrations\Asaas\Services;
 
 use App\Integrations\Asaas\Adapters\AsaasCustomerAdapter;
 use App\Integrations\Asaas\Contracts\CustomerGatewayContract;
+use App\Integrations\Asaas\Exceptions\AsaasConnectionChangedException;
 use App\Integrations\Asaas\Models\AsaasAccount;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
@@ -39,7 +40,7 @@ class AsaasClientFactory
             $client->beforeSending(function () use ($account, $version): void {
                 $current = $account->fresh();
                 if ($current === null || $current->disconnected_at !== null || $current->connection_version !== $version) {
-                    throw new LogicException('The Asaas connection has changed. Resolve a fresh account gateway.');
+                    throw new AsaasConnectionChangedException('The Asaas connection has changed. Resolve a fresh account gateway.');
                 }
             });
         }
