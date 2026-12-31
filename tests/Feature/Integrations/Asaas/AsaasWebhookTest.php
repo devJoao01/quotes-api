@@ -109,6 +109,20 @@ class AsaasWebhookTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_webhook_accepts_payment_ids_with_additional_underscores(): void
+    {
+        Bus::fake();
+        $account = $this->account();
+        $payload = $this->payload();
+        $payload['event'] = 'PAYMENT_CREATED';
+        $payload['payment']['id'] = 'pay_0_sandbox123';
+
+        $this->postJson($this->path($account), $payload, $this->headers())->assertOk();
+        $this->assertSame('pay_0_sandbox123', $account->webhookEvents()->sole()->payment_external_id);
+        Bus::assertDispatched(ProcessAsaasWebhook::class);
+        Http::assertNothingSent();
+    }
+
     public function test_identical_provider_event_ids_are_isolated_by_account(): void
     {
         Bus::fake();

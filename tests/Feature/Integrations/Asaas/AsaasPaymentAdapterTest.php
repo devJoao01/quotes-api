@@ -44,6 +44,21 @@ class AsaasPaymentAdapterTest extends TestCase
         Http::assertSentCount(1);
     }
 
+    public function test_payment_ids_with_additional_underscores_support_creation_lookup_and_qr(): void
+    {
+        $id = 'pay_0_sandbox123';
+        Http::fakeSequence()
+            ->push([...$this->payment(), 'id' => $id])
+            ->push([...$this->payment(), 'id' => $id])
+            ->push(['encodedImage' => 'aW1hZ2U=', 'payload' => 'pix-copy-paste', 'expirationDate' => '2027-01-15 23:59:59']);
+
+        $gateway = $this->gateway();
+        $this->assertSame($id, $gateway->create($this->input())['external_id']);
+        $this->assertSame($id, $gateway->find($id)['external_id']);
+        $this->assertSame('pix-copy-paste', $gateway->pixQrCode($id)['payload']);
+        Http::assertSentCount(3);
+    }
+
     public static function amounts(): array
     {
         return [[29], [1], [999999999999]];
