@@ -1,6 +1,18 @@
 import { test, expect, makeClientData, listClients } from '../../fixtures/clients.js';
+import { testDatabase } from '../../support/database.js';
 
 test.describe('POST /api/v1/clients', { tag: ['@api', '@clients'] }, () => {
+
+    test('factory gera os dados temporários sem persistir registros', async ({ baseURL }) => {
+        const before = testDatabase('inventory', {}, baseURL);
+        const payload = makeClientData(baseURL);
+
+        expect(Object.keys(payload).sort()).toEqual(['address', 'document', 'email', 'name', 'phone']);
+        expect(payload.name).toMatch(/^E2E Client /);
+        expect(payload.email).toMatch(/@example\.test$/);
+        expect(payload.document).toMatch(/^\d{11}$/);
+        expect(testDatabase('inventory', {}, baseURL)).toEqual(before);
+    });
 
     test('cria um cliente com todos os campos e persiste os dados', async ({ request, clients }) => {
         const payload = makeClientData();

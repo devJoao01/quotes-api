@@ -8,6 +8,7 @@ use App\Modules\Quotes\Models\Quote;
 use App\Modules\Quotes\Models\QuoteItem;
 use App\Modules\Quotes\Models\QuoteVersion;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Validator;
@@ -36,6 +37,7 @@ if (! $app->environment(['local', 'testing'])
 }
 
 $result = match ($input['operation'] ?? null) {
+    'client-data' => clientData($input),
     'provision-user' => provisionUser($input),
     'cleanup-user' => cleanupUser($input),
     'cleanup-quotes' => cleanupQuotes($input),
@@ -50,6 +52,26 @@ $result = match ($input['operation'] ?? null) {
 };
 
 echo json_encode($result, JSON_THROW_ON_ERROR);
+
+/**
+ * @param  array<string, mixed>  $input
+ * @return array{name: string, document: string, email: string, phone: string, address: string}
+ */
+function clientData(array $input): array
+{
+    $data = Validator::make($input, [
+        'runId' => ['required', 'string', 'uuid'],
+    ])->validate();
+    $runId = $data['runId'];
+
+    return Arr::only(Client::factory()->raw([
+        'user_id' => null,
+        'name' => 'E2E Client '.$runId,
+        'email' => 'e2e-'.$runId.'@example.test',
+        'phone' => '41999991234',
+        'address' => 'Rua de Teste, 123, Curitiba - PR',
+    ]), ['name', 'document', 'email', 'phone', 'address']);
+}
 
 /** @return array{enabled: bool, pdf_template_configured: bool} */
 function whatsappSendPrerequisites(): array
