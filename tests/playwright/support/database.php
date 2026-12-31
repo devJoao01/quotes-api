@@ -10,6 +10,7 @@ use App\Modules\Quotes\Models\QuoteVersion;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 if (PHP_SAPI !== 'cli') {
@@ -66,18 +67,18 @@ function whatsappSendPrerequisites(): array
  */
 function provisionUser(array $input): array
 {
-    $runId = $input['runId'] ?? '';
-    if (! is_string($runId) || ! Str::isUuid($runId)) {
-        throw new InvalidArgumentException('A unique test run UUID is required.');
-    }
-
-    $password = $input['password'] ?? Str::random(64);
-    if (! is_string($password) || strlen($password) < 32 || strlen($password) > 255) {
-        throw new InvalidArgumentException('A strong temporary test password is required.');
-    }
+    $data = Validator::make([
+        'runId' => $input['runId'] ?? '',
+        'password' => $input['password'] ?? Str::random(64),
+    ], [
+        'runId' => ['required', 'string', 'uuid'],
+        'password' => ['required', 'string', 'min:32', 'max:255'],
+    ])->validate();
+    $runId = $data['runId'];
+    $password = $data['password'];
 
     return DB::transaction(function () use ($runId, $password): array {
-        $user = User::query()->create([
+        $user = User::factory()->create([
             'name' => 'E2E Playwright '.$runId,
             'email' => 'playwright-'.$runId.'@example.test',
             'password' => $password,
@@ -97,10 +98,11 @@ function provisionUser(array $input): array
  */
 function cleanupUser(array $input): array
 {
-    $runId = $input['runId'] ?? '';
-    if (! is_string($runId) || ! Str::isUuid($runId) || ! is_int($input['id'] ?? null) || $input['id'] < 1) {
-        throw new InvalidArgumentException('An owned test user identity is required.');
-    }
+    $data = Validator::make($input, [
+        'runId' => ['required', 'string', 'uuid'],
+        'id' => ['required', 'integer:strict', 'min:1'],
+    ])->validate();
+    $runId = $data['runId'];
 
     return DB::transaction(function () use ($input, $runId): array {
         $user = User::query()->lockForUpdate()->findOrFail($input['id']);
