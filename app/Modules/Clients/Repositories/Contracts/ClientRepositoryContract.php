@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Clients\Repositories\Contracts;
 
+use App\Modules\Auth\Models\User;
 use App\Modules\Clients\Models\Client;
 use App\Modules\Clients\Repositories\ClientRepository;
 use Illuminate\Container\Attributes\Bind;
@@ -15,7 +16,7 @@ interface ClientRepositoryContract
     /**
      * @return LengthAwarePaginator<int, Client>
      */
-    public function paginate(int $perPage, int $page, ?string $query = null): LengthAwarePaginator;
+    public function paginate(int $perPage, int $page, ?string $query, int $userId): LengthAwarePaginator;
 
     public function findByIdOrFail(int $id): Client;
 
@@ -33,5 +34,5 @@ interface ClientRepositoryContract
     /**
      * @param  array{name: string, document?: string|null, email?: string|null, phone?: string|null, address?: string|null}  $data
      */
-    public function create(array $data): Client;
+    public function create(User $user, array $data): Client;
 }

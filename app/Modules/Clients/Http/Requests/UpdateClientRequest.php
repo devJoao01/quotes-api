@@ -35,7 +35,7 @@ class UpdateClientRequest extends FormRequest
                 'string',
                 'max:255',
                 new BrazilianDocument,
-                Rule::unique('clients', 'document')->ignore($this->route('client')),
+                Rule::unique('clients', 'document')->where('user_id', $this->user()->getAuthIdentifier())->ignore($this->route('client')),
             ],
             'email' => ['sometimes', 'nullable', 'string', 'email', 'max:255'],
             'phone' => ['sometimes', 'bail', 'nullable', 'string', 'max:255', new BrazilianPhone],

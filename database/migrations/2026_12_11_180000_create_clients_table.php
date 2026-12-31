@@ -13,12 +13,14 @@ return new class extends Migration
     {
         Schema::create('clients', function (Blueprint $table): void {
             $table->id();
+            $table->foreignId('user_id')->nullable()->constrained()->restrictOnDelete();
             $table->string('name');
-            $table->string('document')->nullable()->unique();
+            $table->string('document')->nullable();
             $table->string('email')->nullable();
             $table->string('phone')->nullable();
             $table->text('address')->nullable();
             $table->timestampsTz();
+            $table->unique(['user_id', 'document']);
         });
     }
 

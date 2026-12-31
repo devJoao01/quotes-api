@@ -7,7 +7,9 @@ namespace Tests\Feature\Quotes;
 use App\Integrations\WhatsApp\Contracts\WhatsAppSenderContract;
 use App\Integrations\WhatsApp\Exceptions\WhatsAppSendException;
 use App\Modules\Auth\Models\User;
+use App\Modules\Clients\Models\Client;
 use App\Modules\Quotes\Jobs\SendQuoteWhatsApp;
+use App\Modules\Quotes\Models\Quote;
 use App\Modules\Quotes\Models\QuoteVersion;
 use App\Modules\Quotes\Repositories\Contracts\QuoteRepositoryContract;
 use App\Modules\Quotes\Repositories\QuoteRepository;
@@ -31,6 +33,8 @@ class SendQuoteWhatsAppTest extends TestCase
         beginDatabaseTransaction as private beginConfiguredDatabaseTransaction;
     }
 
+    private User $user;
+
     public function beginDatabaseTransaction(): void
     {
         if (! $this->app->environment('testing') || DB::connection()->getDriverName() !== 'pgsql') {
@@ -43,7 +47,8 @@ class SendQuoteWhatsAppTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Sanctum::actingAs(User::factory()->create());
+        $this->user = User::factory()->create();
+        Sanctum::actingAs($this->user);
         Http::preventStrayRequests();
         Queue::fake();
         config(['quotes.whatsapp.enabled' => false]);
@@ -274,7 +279,7 @@ class SendQuoteWhatsAppTest extends TestCase
 
     private function draft(): QuoteVersion
     {
-        return QuoteVersion::factory()->create([
+        return QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($this->user)))->create([
             'client_snapshot' => ['name' => 'Cliente snapshot', 'phone' => '41999991234'],
         ]);
     }

@@ -81,14 +81,15 @@ test.describe('POST /api/v1/clients', { tag: ['@api', '@clients'] }, () => {
                 const persisted = await request.get(`/api/v1/clients/${body.data.id}`);
                 expect(persisted.status()).toBe(200);
                 expect((await persisted.json()).data).toEqual(body.data);
-            } else {
-                const message = 'O campo nome não pode ser superior a 255 caracteres.';
-                expect(body).toEqual({ message, errors: { name: [message] } });
-
-                expect(await listClients(request)).not.toEqual(expect.arrayContaining([
-                    expect.objectContaining({ email: payload.email }),
-                ]));
+                return;
             }
+
+            const message = 'O campo nome não pode ser superior a 255 caracteres.';
+            expect(body).toEqual({ message, errors: { name: [message] } });
+
+            expect(await listClients(request)).not.toEqual(expect.arrayContaining([
+                expect.objectContaining({ email: payload.email }),
+            ]));
         });
     }
 });

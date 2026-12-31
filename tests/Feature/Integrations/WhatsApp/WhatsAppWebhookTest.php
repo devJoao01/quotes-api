@@ -100,10 +100,12 @@ class WhatsAppWebhookTest extends TestCase
             $context['error_codes'] = [131047];
             Log::shouldHaveReceived('warning')->with('whatsapp.webhook.status', $context)->once();
             Log::shouldNotHaveReceived('info');
-        } else {
-            Log::shouldHaveReceived('info')->with('whatsapp.webhook.status', $context)->once();
-            Log::shouldNotHaveReceived('warning');
+
+            return;
         }
+
+        Log::shouldHaveReceived('info')->with('whatsapp.webhook.status', $context)->once();
+        Log::shouldNotHaveReceived('warning');
     }
 
     public static function statuses(): array

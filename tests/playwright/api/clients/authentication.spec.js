@@ -29,7 +29,10 @@ for (const operation of [
             const persisted = await authenticatedRequest.get(`/api/v1/clients/${client.id}`);
             expect(persisted.status()).toBe(200);
             expect((await persisted.json()).data).toEqual(client);
-        } else if (operation.method === 'POST') {
+            return;
+        }
+
+        if (operation.method === 'POST') {
             expect(await listClients(authenticatedRequest)).not.toEqual(expect.arrayContaining([
                 expect.objectContaining({ email: payload.email }),
             ]));

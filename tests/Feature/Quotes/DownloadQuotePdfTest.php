@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Quotes;
 
 use App\Modules\Auth\Models\User;
+use App\Modules\Clients\Models\Client;
 use App\Modules\Materials\Models\QuoteMaterial;
 use App\Modules\Materials\Services\MaterialsService;
 use App\Modules\Quotes\Models\Quote;
@@ -27,8 +28,9 @@ class DownloadQuotePdfTest extends TestCase
 
     public function test_real_token_downloads_the_separate_materials_pdf_without_changing_records(): void
     {
-        $token = User::factory()->create()->createToken('materials-pdf');
-        $version = QuoteVersion::factory()->create()->refresh();
+        $user = User::factory()->create();
+        $token = $user->createToken('materials-pdf');
+        $version = QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create()->refresh();
         $quote = $version->quote->refresh();
         $material = QuoteMaterial::factory()->for($quote)->create()->refresh();
         $quoteAttributes = $quote->getAttributes();
@@ -71,8 +73,9 @@ class DownloadQuotePdfTest extends TestCase
 
     public function test_materials_pdf_supports_an_empty_optional_list_without_a_quote_version(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $quote = Quote::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create();
 
         $this->getJson('/api/v1/quotes/'.$quote->id.'/materials/pdf')
             ->assertOk()->assertHeader('Content-Type', 'application/pdf');
@@ -102,8 +105,9 @@ class DownloadQuotePdfTest extends TestCase
 
     public function test_send_returns_a_public_pdf_link_that_opens_without_authentication(): void
     {
-        $version = QuoteVersion::factory()->create();
-        $token = User::factory()->create()->createToken('shared-pdf');
+        $user = User::factory()->create();
+        $version = QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create();
+        $token = $user->createToken('shared-pdf');
         $response = $this->postJson('/api/v1/quotes/'.$version->quote_id.'/send', [], [
             'Authorization' => 'Bearer '.$token->plainTextToken,
         ])->assertOk();
@@ -195,8 +199,9 @@ class DownloadQuotePdfTest extends TestCase
 
     public function test_real_token_downloads_a_pdf_without_changing_the_quote(): void
     {
-        $token = User::factory()->create()->createToken('quote-pdf');
-        $version = QuoteVersion::factory()->create()->refresh();
+        $user = User::factory()->create();
+        $token = $user->createToken('quote-pdf');
+        $version = QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create()->refresh();
         QuoteItem::factory()->for($version)->create();
         $quote = $version->quote->refresh();
         $quoteAttributes = $quote->getAttributes();
@@ -241,15 +246,17 @@ class DownloadQuotePdfTest extends TestCase
 
     public function test_zero_total_and_no_items_generate_a_pdf(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $version = QuoteVersion::factory()->create(['total_cents' => 0, 'payment_terms' => null]);
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $version = QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create(['total_cents' => 0, 'payment_terms' => null]);
         $this->getJson('/api/v1/quotes/'.$version->quote_id.'/pdf')->assertOk()->assertHeader('Content-Type', 'application/pdf');
     }
 
     public function test_missing_version_returns_a_translated_validation_error(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $quote = Quote::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create();
         $this->getJson('/api/v1/quotes/'.$quote->id.'/pdf')->assertUnprocessable()
             ->assertJsonValidationErrors('quote')->assertJsonPath('errors.quote.0', __('quotes.no_version_for_pdf'));
     }

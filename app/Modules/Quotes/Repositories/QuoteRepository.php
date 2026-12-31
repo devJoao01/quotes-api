@@ -8,14 +8,16 @@ use App\Modules\Quotes\Models\Quote;
 use App\Modules\Quotes\Models\QuoteVersion;
 use App\Modules\Quotes\Repositories\Contracts\QuoteRepositoryContract;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class QuoteRepository implements QuoteRepositoryContract
 {
     /** @return LengthAwarePaginator<int, Quote> */
-    public function paginateForClient(int $clientId, int $perPage, int $page): LengthAwarePaginator
+    public function paginateForClient(int $userId, int $clientId, int $perPage, int $page): LengthAwarePaginator
     {
         return Quote::query()
+            ->whereHas('client', fn (Builder $clients) => $clients->where('user_id', $userId))
             ->where('client_id', $clientId)
             ->orderByDesc('created_at')
             ->orderByDesc('id')
@@ -123,9 +125,10 @@ class QuoteRepository implements QuoteRepositoryContract
     }
 
     /** @return LengthAwarePaginator<int, Quote> */
-    public function paginate(int $perPage, int $page, ?string $query = null): LengthAwarePaginator
+    public function paginate(int $userId, int $perPage, int $page, ?string $query = null): LengthAwarePaginator
     {
         return Quote::search($query ?? '')
+            ->query(fn (Builder $quotes) => $quotes->whereHas('client', fn (Builder $clients) => $clients->where('user_id', $userId)))
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate(perPage: $perPage, page: $page)

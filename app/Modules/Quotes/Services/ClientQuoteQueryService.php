@@ -16,9 +16,10 @@ class ClientQuoteQueryService
      * @param  array{per_page?: int|string, page?: int|string}  $filters
      * @return LengthAwarePaginator<int, Quote>
      */
-    public function index(int $clientId, array $filters): LengthAwarePaginator
+    public function index(int $clientId, array $filters, int $userId): LengthAwarePaginator
     {
         return $this->quoteRepository->paginateForClient(
+            $userId,
             $clientId,
             (int) ($filters['per_page'] ?? 15),
             (int) ($filters['page'] ?? 1),

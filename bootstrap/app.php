@@ -1,5 +1,6 @@
 <?php
 
+use App\Integrations\Asaas\Exceptions\AsaasRequestException;
 use App\Integrations\Sinpres\Exceptions\SinpresRequestException;
 use App\Integrations\Storage\Exceptions\FileStorageException;
 use App\Modules\Auth\Exceptions\InvalidCredentialsException;
@@ -23,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         apiPrefix: 'api/v1',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->trimStrings(except: ['api_key']);
         $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_PROTO);
 
         $middleware->redirectGuestsTo(
@@ -30,7 +32,21 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontReport([InvalidCredentialsException::class]);
+        $exceptions->dontReport([InvalidCredentialsException::class, AsaasRequestException::class]);
+        $exceptions->dontFlash(['api_key']);
+
+        $exceptions->render(function (AsaasRequestException $exception, Request $request): ?JsonResponse {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            $authentication = $exception->category === 'authentication';
+            $headers = $exception->retryAfter === null ? [] : ['Retry-After' => (string) $exception->retryAfter];
+
+            return response()->json([
+                'message' => __($authentication ? 'asaas.invalid_credentials' : 'asaas.unavailable'),
+            ], $authentication ? 422 : 503, $headers)->header('Cache-Control', 'no-store, private');
+        });
 
         $exceptions->render(function (FileStorageException $exception, Request $request): ?JsonResponse {
             return $request->is('api/*')

@@ -35,9 +35,10 @@ class UpdateClientTest extends TestCase
 
     public function test_a_real_token_can_update_all_fields_without_changing_other_clients_or_quotes(): void
     {
-        $token = User::factory()->create()->createToken('update-client');
-        $client = Client::factory()->create()->refresh();
-        $otherClient = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        $token = $user->createToken('update-client');
+        $client = Client::factory()->for($user)->create()->refresh();
+        $otherClient = Client::factory()->for($user)->create()->refresh();
         $quote = Quote::factory()->for($client)->create()->refresh();
         $otherAttributes = $otherClient->getAttributes();
         $quoteAttributes = $quote->getAttributes();
@@ -69,8 +70,9 @@ class UpdateClientTest extends TestCase
     #[DataProvider('partialUpdates')]
     public function test_only_the_submitted_field_changes(string $field, string $value): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create()->refresh();
         $expected = array_replace($client->only(['name', 'document', 'email', 'phone', 'address']), [$field => $value]);
 
         $this->assertUpdatedClient(
@@ -97,8 +99,9 @@ class UpdateClientTest extends TestCase
     #[DataProvider('emptyOptionalValues')]
     public function test_optional_fields_can_be_cleared_without_changing_name(?string $value): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create()->refresh();
         $payload = array_fill_keys(['document', 'email', 'phone', 'address'], $value);
         $expected = array_fill_keys(['document', 'email', 'phone', 'address'], null);
         $expected['name'] = $client->name;
@@ -116,8 +119,9 @@ class UpdateClientTest extends TestCase
 
     public function test_a_client_can_keep_its_own_document_and_change_another_field(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create()->refresh();
         $expected = array_replace($client->only(['name', 'document', 'email', 'phone', 'address']), ['name' => 'Nome atualizado']);
 
         $this->assertUpdatedClient(
@@ -129,10 +133,11 @@ class UpdateClientTest extends TestCase
 
     public function test_a_duplicate_document_returns_422_without_changing_clients(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
         $this->withoutExceptionHandling([ValidationException::class]);
-        $client = Client::factory()->create()->refresh();
-        $otherClient = Client::factory()->create()->refresh();
+        $client = Client::factory()->for($user)->create()->refresh();
+        $otherClient = Client::factory()->for($user)->create()->refresh();
         $attributes = $client->getAttributes();
         $otherAttributes = $otherClient->getAttributes();
         $clientCount = Client::query()->count();
@@ -155,9 +160,10 @@ class UpdateClientTest extends TestCase
 
     public function test_a_body_id_cannot_bypass_document_uniqueness_for_the_route_client(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create()->refresh();
-        $otherClient = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create()->refresh();
+        $otherClient = Client::factory()->for($user)->create()->refresh();
         $attributes = $client->getAttributes();
         $otherAttributes = $otherClient->getAttributes();
 
@@ -174,9 +180,10 @@ class UpdateClientTest extends TestCase
 
     public function test_more_than_one_client_can_have_a_null_document(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        Client::factory()->create(['document' => null]);
-        $client = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        Client::factory()->for($user)->create(['document' => null]);
+        $client = Client::factory()->for($user)->create()->refresh();
         $expected = array_replace($client->only(['name', 'document', 'email', 'phone', 'address']), ['document' => null]);
 
         $this->assertUpdatedClient($this->patchJson('/api/v1/clients/'.$client->id, ['document' => null]), $client, $expected);
@@ -184,9 +191,10 @@ class UpdateClientTest extends TestCase
 
     public function test_empty_payload_is_a_no_op_and_protected_fields_are_ignored(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create()->refresh();
-        $otherClient = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create()->refresh();
+        $otherClient = Client::factory()->for($user)->create()->refresh();
         $attributes = $client->getAttributes();
         $otherAttributes = $otherClient->getAttributes();
         $quoteCount = Quote::query()->count();
@@ -214,8 +222,9 @@ class UpdateClientTest extends TestCase
     #[DataProvider('invalidPayloads')]
     public function test_invalid_fields_return_portuguese_errors_without_changing_the_client(array $payload, string $field, string $message): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create()->refresh();
         $attributes = $client->getAttributes();
 
         $response = $this->patchJson('/api/v1/clients/'.$client->id, $payload)
@@ -260,8 +269,9 @@ class UpdateClientTest extends TestCase
 
     public function test_255_character_unicode_names_are_accepted_with_a_valid_document_and_phone(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create()->refresh();
         $payload = [
             'name' => str_repeat('á', 255),
             'document' => '52998224725',
@@ -288,8 +298,9 @@ class UpdateClientTest extends TestCase
 
     public function test_a_zero_padded_existing_id_resolves_the_client_with_native_binding(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create()->refresh();
         $expected = array_replace($client->only(['name', 'document', 'email', 'phone', 'address']), ['name' => 'Nome atualizado']);
 
         $this->assertUpdatedClient(
@@ -356,8 +367,9 @@ class UpdateClientTest extends TestCase
     #[DataProvider('nonJsonAcceptHeaders')]
     public function test_success_and_validation_responses_are_json_without_json_accept(array $headers): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create()->refresh();
         $expected = array_replace($client->only(['name', 'document', 'email', 'phone', 'address']), ['name' => 'Atualizado']);
 
         $this->assertUpdatedClient($this->patch('/api/v1/clients/'.$client->id, ['name' => 'Atualizado'], $headers), $client, $expected);

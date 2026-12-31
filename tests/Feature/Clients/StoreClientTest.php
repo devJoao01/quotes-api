@@ -56,10 +56,11 @@ class StoreClientTest extends TestCase
 
     public function test_a_duplicate_document_returns_a_localized_422_without_creating_a_client(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
         config(['app.debug' => true]);
         $this->withoutExceptionHandling([ValidationException::class]);
-        $client = Client::factory()->create()->refresh();
+        $client = Client::factory()->for($user)->create()->refresh();
         $attributes = $client->getAttributes();
         $clientCount = Client::query()->count();
 
@@ -218,8 +219,9 @@ class StoreClientTest extends TestCase
 
     public function test_unvalidated_fields_cannot_overwrite_a_client_or_set_timestamps_or_create_quotes(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $existingClient = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $existingClient = Client::factory()->for($user)->create()->refresh();
         $existingAttributes = $existingClient->getAttributes();
         $clientCount = Client::query()->count();
         $quoteCount = DB::table('quotes')->count();

@@ -35,9 +35,9 @@ export async function testStorage(operation, data = {}, baseURL = 'http://localh
             }, (error, stdout) => {
                 if (error) {
                     reject(new Error('Falha no suporte R2.'));
-                } else {
-                    resolve(stdout);
+                    return;
                 }
+                resolve(stdout);
             });
             child.stdin.on('error', () => {});
             child.stdin.end(JSON.stringify({ ...data, operation, baseURL: target.origin }));

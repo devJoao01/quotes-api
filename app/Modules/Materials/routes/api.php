@@ -20,6 +20,7 @@ Route::get('materials/units', [MaterialSuggestionController::class, 'units'])
 
 Route::get('quotes/{quote}/materials/pdf', [MaterialsController::class, 'pdfForQuote'])
     ->middleware('auth:sanctum')
+    ->can('view', 'quote')
     ->whereNumber('quote')
     ->name('quotes.materials.pdf');
 
@@ -27,7 +28,7 @@ Route::get('quotes/{quote}/materials/shared-pdf', [MaterialsController::class, '
     ->middleware(['signed', 'throttle:60,1', 'cache.headers:private;no_store'])
     ->whereNumber('quote')->name('quotes.materials.shared-pdf');
 
-Route::middleware('auth:sanctum')->scopeBindings()->group(function (): void {
+Route::middleware(['auth:sanctum', 'can:update,quote'])->scopeBindings()->group(function (): void {
     Route::apiResource('quotes.materials', MaterialsController::class)
         ->where(['quote' => '[0-9]+', 'material' => '[0-9]+']);
 });

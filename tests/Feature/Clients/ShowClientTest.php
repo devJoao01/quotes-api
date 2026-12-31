@@ -34,15 +34,16 @@ class ShowClientTest extends TestCase
 
     public function test_a_real_token_can_retrieve_only_the_requested_client_without_changing_records(): void
     {
-        $token = User::factory()->create()->createToken('show-client');
-        $client = Client::factory()->create([
+        $user = User::factory()->create();
+        $token = $user->createToken('show-client');
+        $client = Client::factory()->for($user)->create([
             'name' => 'João da Conceição',
             'document' => '12.345.678/0001-00',
             'email' => 'joao@example.test',
             'phone' => '+55 (11) 99999-1234',
             'address' => "Rua São José, 123\nSão Paulo — SP",
         ])->refresh();
-        $otherClient = Client::factory()->create()->refresh();
+        $otherClient = Client::factory()->for($user)->create()->refresh();
         Quote::factory()->for($client)->create();
         $clientCount = Client::query()->count();
         $quoteCount = Quote::query()->count();
@@ -64,8 +65,9 @@ class ShowClientTest extends TestCase
 
     public function test_show_loads_the_client_only_once_through_route_model_binding(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create()->refresh();
 
         DB::flushQueryLog();
         DB::enableQueryLog();
@@ -88,8 +90,9 @@ class ShowClientTest extends TestCase
 
     public function test_optional_fields_are_returned_as_null(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create([
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create([
             'document' => null,
             'email' => null,
             'phone' => null,
@@ -115,8 +118,9 @@ class ShowClientTest extends TestCase
 
     public function test_a_zero_padded_existing_id_resolves_the_same_client(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create()->refresh();
         $attributes = $client->getAttributes();
 
         $this->assertClientResponse($this->getJson('/api/v1/clients/0'.$client->id), $client);
@@ -205,8 +209,9 @@ class ShowClientTest extends TestCase
     #[DataProvider('nonJsonAcceptHeaders')]
     public function test_success_and_missing_client_responses_are_json_without_json_accept(array $headers): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create()->refresh();
         $missingId = ((int) Client::query()->max('id')) + 1;
 
         $this->assertClientResponse($this->get('/api/v1/clients/'.$client->id, $headers), $client);

@@ -38,8 +38,9 @@ class StoreQuoteTest extends TestCase
 
     public function test_a_real_token_creates_a_draft_with_snapshot_and_ordered_items(): void
     {
-        $token = User::factory()->create()->createToken('store-quote');
-        $client = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        $token = $user->createToken('store-quote');
+        $client = Client::factory()->for($user)->create()->refresh();
         $clientAttributes = $client->getAttributes();
         $quoteCount = Quote::query()->count();
         $versionCount = QuoteVersion::query()->count();
@@ -90,8 +91,9 @@ class StoreQuoteTest extends TestCase
 
     public function test_minimal_creation_preserves_null_snapshot_fields_and_generates_distinct_numbers(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create(['document' => null, 'email' => null, 'phone' => null, 'address' => null]);
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create(['document' => null, 'email' => null, 'phone' => null, 'address' => null]);
         $first = $this->postJson('/api/v1/quotes', $this->payload($client))
             ->assertCreated()
             ->assertJsonPath('data.versions.0.payment_terms', null)
@@ -108,8 +110,9 @@ class StoreQuoteTest extends TestCase
 
     public function test_client_cannot_control_internal_fields(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create();
         $existingQuote = Quote::factory()->create()->refresh();
         $existingAttributes = $existingQuote->getAttributes();
 
@@ -145,8 +148,9 @@ class StoreQuoteTest extends TestCase
     #[DataProvider('invalidPayloads')]
     public function test_invalid_input_does_not_persist_any_part_of_the_quote(array $changes, string $field): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create();
         $counts = [Quote::query()->count(), QuoteVersion::query()->count(), QuoteItem::query()->count()];
 
         $this->postJson('/api/v1/quotes', array_replace($this->payload($client), $changes))
@@ -187,7 +191,8 @@ class StoreQuoteTest extends TestCase
 
     public function test_missing_required_fields_and_unknown_clients_return_portuguese_validation_errors(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
         $this->postJson('/api/v1/quotes', [])->assertUnprocessable()
             ->assertJsonValidationErrors(['client_id', 'service_address', 'description', 'total_cents'])
             ->assertJsonPath('errors.client_id.0', 'O campo cliente é obrigatório.');
@@ -208,8 +213,9 @@ class StoreQuoteTest extends TestCase
 
     public function test_a_failure_after_persistence_rolls_back_the_entire_quote(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create();
         $counts = [Quote::query()->count(), QuoteVersion::query()->count(), QuoteItem::query()->count()];
         $transactionLevel = DB::transactionLevel();
         $repository = Mockery::mock(QuoteRepositoryContract::class);

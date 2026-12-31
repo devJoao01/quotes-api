@@ -7,6 +7,7 @@ namespace Tests\Feature\Materials;
 use App\Integrations\Storage\Contracts\FileStorageContract;
 use App\Integrations\Storage\Exceptions\FileStorageException;
 use App\Modules\Auth\Models\User;
+use App\Modules\Clients\Models\Client;
 use App\Modules\Materials\Models\QuoteMaterial;
 use App\Modules\Materials\Repositories\Contracts\MaterialsRepositoryContract;
 use App\Modules\Materials\Repositories\MaterialsRepository;
@@ -54,9 +55,12 @@ class MaterialCrudTest extends TestCase
         $this->beginConfiguredDatabaseTransaction();
     }
 
-    private function authenticate(): void
+    private function authenticate(): User
     {
-        Sanctum::actingAs(User::factory()->create());
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        return $user;
     }
 
     private function path(Quote $quote, ?QuoteMaterial $material = null): string
@@ -81,10 +85,11 @@ class MaterialCrudTest extends TestCase
 
     public function test_a_real_token_creates_and_reads_a_material_without_changing_the_quote_or_client(): void
     {
-        $quote = Quote::factory()->create()->refresh();
+        $user = User::factory()->create();
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create()->refresh();
         $quoteAttributes = $quote->getAttributes();
         $clientAttributes = $quote->client->getAttributes();
-        $headers = ['Authorization' => 'Bearer '.User::factory()->create()->createToken('materials-crud')->plainTextToken];
+        $headers = ['Authorization' => 'Bearer '.$user->createToken('materials-crud')->plainTextToken];
         $creation = $this->postJson($this->path($quote), ['name' => '  Pincel  ', 'quantity' => '2.50'], $headers)
             ->assertCreated()->assertJsonPath('message', __('materials.created'))
             ->assertJsonPath('data.name', 'Pincel')->assertJsonPath('data.quantity', '2.50')
@@ -100,8 +105,8 @@ class MaterialCrudTest extends TestCase
 
     public function test_listing_is_paginated_ordered_searchable_and_scoped_to_the_quote(): void
     {
-        $this->authenticate();
-        $quote = Quote::factory()->create();
+        $user = $this->authenticate();
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create();
         $first = QuoteMaterial::factory()->for($quote)->create(['name' => 'Pincel fino']);
         $second = QuoteMaterial::factory()->for($quote)->create(['name' => 'Pincel largo']);
         QuoteMaterial::factory()->for($quote)->create(['name' => 'Tinta']);
@@ -116,15 +121,15 @@ class MaterialCrudTest extends TestCase
 
     public function test_a_quote_can_have_an_empty_optional_materials_list(): void
     {
-        $this->authenticate();
-        $quote = Quote::factory()->create();
+        $user = $this->authenticate();
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create();
         $this->getJson($this->path($quote))->assertOk()->assertJsonCount(0, 'data')->assertJsonPath('meta.total', 0);
     }
 
     public function test_search_treats_percent_and_underscore_as_literal_characters(): void
     {
-        $this->authenticate();
-        $quote = Quote::factory()->create();
+        $user = $this->authenticate();
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create();
         $literal = QuoteMaterial::factory()->for($quote)->create(['name' => 'Tinta 100%_A']);
         QuoteMaterial::factory()->for($quote)->create(['name' => 'Tinta 100XXA']);
 
@@ -134,8 +139,8 @@ class MaterialCrudTest extends TestCase
 
     public function test_an_empty_patch_or_false_removal_flag_is_a_no_op(): void
     {
-        $this->authenticate();
-        $material = QuoteMaterial::factory()->create()->refresh();
+        $user = $this->authenticate();
+        $material = QuoteMaterial::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create()->refresh();
         $attributes = $material->getAttributes();
         $this->travel(1)->hours();
 
@@ -146,8 +151,8 @@ class MaterialCrudTest extends TestCase
 
     public function test_image_upload_is_private_and_only_its_key_is_persisted(): void
     {
-        $this->authenticate();
-        $quote = Quote::factory()->create();
+        $user = $this->authenticate();
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create();
         $file = UploadedFile::fake()->image('pincel.png');
         $response = $this->postJson($this->path($quote), ['name' => 'Pincel', 'quantity' => 1, 'image' => $file])->assertCreated();
         $material = QuoteMaterial::query()->findOrFail($response->json('data.id'));
@@ -164,8 +169,8 @@ class MaterialCrudTest extends TestCase
 
     public function test_patch_preserves_an_omitted_image_and_updates_only_the_allowed_fields(): void
     {
-        $this->authenticate();
-        $material = QuoteMaterial::factory()->withImage()->create();
+        $user = $this->authenticate();
+        $material = QuoteMaterial::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->withImage()->create();
         Storage::disk('s3')->put($material->image_key, 'old image');
         $this->patchJson($this->path($material->quote, $material), ['quantity' => 3])
             ->assertOk()->assertJsonPath('data.quantity', '3.00')->assertJsonPath('data.name', $material->name);
@@ -175,8 +180,8 @@ class MaterialCrudTest extends TestCase
 
     public function test_image_replacement_commits_the_new_key_before_deleting_the_old_object(): void
     {
-        $this->authenticate();
-        $material = QuoteMaterial::factory()->withImage()->create();
+        $user = $this->authenticate();
+        $material = QuoteMaterial::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->withImage()->create();
         $oldKey = $material->image_key;
         Storage::disk('s3')->put($oldKey, 'old image');
         $this->postJson($this->path($material->quote, $material), [
@@ -192,8 +197,8 @@ class MaterialCrudTest extends TestCase
 
     public function test_explicit_image_removal_keeps_the_material_and_deletes_the_object(): void
     {
-        $this->authenticate();
-        $material = QuoteMaterial::factory()->withImage()->create();
+        $user = $this->authenticate();
+        $material = QuoteMaterial::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->withImage()->create();
         Storage::disk('s3')->put($material->image_key, 'old image');
         $this->patchJson($this->path($material->quote, $material), ['remove_image' => true])
             ->assertOk()->assertJsonPath('data.image_url', null);
@@ -203,8 +208,8 @@ class MaterialCrudTest extends TestCase
 
     public function test_deleting_a_material_also_removes_its_image_without_deleting_the_quote(): void
     {
-        $this->authenticate();
-        $material = QuoteMaterial::factory()->withImage()->create();
+        $user = $this->authenticate();
+        $material = QuoteMaterial::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->withImage()->create();
         Storage::disk('s3')->put($material->image_key, 'old image');
         $path = $this->path($material->quote, $material);
 
@@ -218,9 +223,9 @@ class MaterialCrudTest extends TestCase
 
     public function test_another_quotes_material_cannot_be_read_updated_or_deleted(): void
     {
-        $this->authenticate();
-        $quote = Quote::factory()->create();
-        $material = QuoteMaterial::factory()->create()->refresh();
+        $user = $this->authenticate();
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create();
+        $material = QuoteMaterial::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create()->refresh();
         $attributes = $material->getAttributes();
         $path = $this->path($quote, $material);
         $this->getJson($path)->assertNotFound();
@@ -232,8 +237,8 @@ class MaterialCrudTest extends TestCase
     #[DataProvider('invalidInputs')]
     public function test_invalid_input_does_not_persist_a_material(array $data, string $field): void
     {
-        $this->authenticate();
-        $quote = Quote::factory()->create();
+        $user = $this->authenticate();
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create();
         $this->postJson($this->path($quote), $data)->assertUnprocessable()->assertJsonValidationErrors($field);
         $this->assertSame(0, $quote->materials()->count());
         Storage::disk('s3')->assertEmpty();
@@ -263,8 +268,8 @@ class MaterialCrudTest extends TestCase
     #[DataProvider('validQuantities')]
     public function test_quantity_boundaries_are_persisted_without_rounding(string $quantity): void
     {
-        $this->authenticate();
-        $quote = Quote::factory()->create();
+        $user = $this->authenticate();
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create();
         $this->postJson($this->path($quote), ['name' => 'Material', 'quantity' => $quantity])
             ->assertCreated()->assertJsonPath('data.quantity', $quantity);
         $this->assertSame($quantity, $quote->materials()->firstOrFail()->quantity);
@@ -277,8 +282,8 @@ class MaterialCrudTest extends TestCase
 
     public function test_image_validation_rejects_non_images_svg_excess_size_and_excess_dimensions(): void
     {
-        $this->authenticate();
-        $quote = Quote::factory()->create();
+        $user = $this->authenticate();
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create();
         foreach ([
             UploadedFile::fake()->create('document.pdf', 10, 'application/pdf'),
             UploadedFile::fake()->createWithContent('image.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>'),
@@ -294,8 +299,8 @@ class MaterialCrudTest extends TestCase
 
     public function test_patch_rejects_nulls_reassignment_and_conflicting_image_actions(): void
     {
-        $this->authenticate();
-        $material = QuoteMaterial::factory()->create();
+        $user = $this->authenticate();
+        $material = QuoteMaterial::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create();
         $path = $this->path($material->quote, $material);
         foreach (['name' => null, 'quantity' => null, 'quote_id' => 1, 'image_key' => 'foreign-key', 'remove_image' => 'yes'] as $field => $value) {
             $this->patchJson($path, [$field => $value])->assertUnprocessable()->assertJsonValidationErrors($field);
@@ -307,8 +312,8 @@ class MaterialCrudTest extends TestCase
 
     public function test_invalid_pagination_is_rejected_before_querying_materials(): void
     {
-        $this->authenticate();
-        $quote = Quote::factory()->create();
+        $user = $this->authenticate();
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create();
         foreach (['per_page=0' => 'per_page', 'per_page=101' => 'per_page', 'page=0' => 'page', 'page=2147483648' => 'page', 'query[]=x' => 'query'] as $query => $field) {
             $this->getJson($this->path($quote).'?'.$query)->assertUnprocessable()->assertJsonValidationErrors($field);
         }
@@ -316,8 +321,8 @@ class MaterialCrudTest extends TestCase
 
     public function test_missing_and_overflow_identifiers_return_safe_not_found_responses(): void
     {
-        $this->authenticate();
-        $quote = Quote::factory()->create();
+        $user = $this->authenticate();
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create();
         foreach (['0', '9223372036854775807', '9223372036854775808'] as $id) {
             $this->getJson($this->path($quote).'/'.$id)->assertNotFound()->assertExactJson(['message' => __('materials.not_found')]);
         }
@@ -327,8 +332,8 @@ class MaterialCrudTest extends TestCase
 
     public function test_storage_failure_does_not_persist_a_row_or_expose_provider_details(): void
     {
-        $this->authenticate();
-        $quote = Quote::factory()->create();
+        $user = $this->authenticate();
+        $quote = Quote::factory()->for(Client::factory()->for($user))->create();
         $storage = Mockery::mock(FileStorageContract::class);
         $storage->shouldReceive('store')->once()->andThrow(new FileStorageException('store'));
         $this->app->instance(FileStorageContract::class, $storage);
@@ -360,8 +365,8 @@ class MaterialCrudTest extends TestCase
 
     public function test_a_failed_upload_during_replacement_preserves_the_existing_material(): void
     {
-        $this->authenticate();
-        $material = QuoteMaterial::factory()->withImage()->create()->refresh();
+        $user = $this->authenticate();
+        $material = QuoteMaterial::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->withImage()->create()->refresh();
         $attributes = $material->getAttributes();
         Storage::disk('s3')->put($material->image_key, 'old image');
         $storage = Mockery::mock(FileStorageContract::class);
@@ -420,8 +425,8 @@ class MaterialCrudTest extends TestCase
 
     public function test_cleanup_failure_is_reported_without_turning_a_committed_deletion_into_an_error(): void
     {
-        $this->authenticate();
-        $material = QuoteMaterial::factory()->withImage()->create();
+        $user = $this->authenticate();
+        $material = QuoteMaterial::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->withImage()->create();
         $storage = Mockery::mock(FileStorageContract::class);
         $storage->shouldReceive('delete')->with($material->image_key)->once()->andThrow(new FileStorageException('delete'));
         $this->app->instance(FileStorageContract::class, $storage);
@@ -436,8 +441,8 @@ class MaterialCrudTest extends TestCase
 
     public function test_material_crud_does_not_change_the_approved_quote_workflow(): void
     {
-        $this->authenticate();
-        $version = QuoteVersion::factory()->approved()->create()->refresh();
+        $user = $this->authenticate();
+        $version = QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->approved()->create()->refresh();
         $quote = $version->quote;
         $attributes = $version->getAttributes();
         $response = $this->postJson($this->path($quote), ['name' => 'Pincel', 'quantity' => 2])->assertCreated();

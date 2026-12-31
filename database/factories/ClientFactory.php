@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Modules\Auth\Models\User;
 use App\Modules\Clients\Models\Client;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -21,11 +22,12 @@ class ClientFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => fake()->name(),
+            'user_id' => User::factory(),
+            'name' => fake('pt_BR')->name(),
             'document' => fake('pt_BR')->unique()->cpf(false),
             'email' => fake()->safeEmail(),
             'phone' => fake()->numerify('419########'),
-            'address' => fake()->address(),
+            'address' => fake('pt_BR')->address(),
         ];
     }
 }

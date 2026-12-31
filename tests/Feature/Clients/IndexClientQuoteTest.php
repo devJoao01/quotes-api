@@ -32,8 +32,9 @@ class IndexClientQuoteTest extends TestCase
 
     public function test_a_real_token_can_list_only_the_requested_clients_quotes(): void
     {
-        $token = User::factory()->create()->createToken('list-client-quotes');
-        $client = Client::factory()->create();
+        $user = User::factory()->create();
+        $token = $user->createToken('list-client-quotes');
+        $client = Client::factory()->for($user)->create();
         $quote = Quote::factory()->for($client)->completed()->create()->refresh();
         $other = Quote::factory()->create();
         $attributes = $quote->getAttributes();
@@ -68,8 +69,9 @@ class IndexClientQuoteTest extends TestCase
 
     public function test_a_client_without_quotes_returns_an_empty_paginated_list(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create();
         Quote::factory()->create();
 
         $this->getJson('/api/v1/clients/'.$client->id.'/quotes')
@@ -81,8 +83,9 @@ class IndexClientQuoteTest extends TestCase
 
     public function test_quotes_are_ordered_by_creation_date_then_id_and_pagination_keeps_only_validated_parameters(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create();
         $older = Quote::factory()->for($client)->create(['created_at' => now()->subDay()]);
         $createdAt = now()->startOfSecond();
         $second = Quote::factory()->for($client)->create(['created_at' => $createdAt]);
@@ -112,8 +115,9 @@ class IndexClientQuoteTest extends TestCase
 
     public function test_default_pagination_returns_fifteen_quotes_and_an_out_of_range_page_is_empty(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create();
         Quote::factory()->count(16)->for($client)->create();
         $path = '/api/v1/clients/'.$client->id.'/quotes';
 
@@ -125,8 +129,9 @@ class IndexClientQuoteTest extends TestCase
     #[DataProvider('invalidPagination')]
     public function test_invalid_pagination_returns_validation_errors(string $query, string $field): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create();
 
         $this->getJson('/api/v1/clients/'.$client->id.'/quotes?'.$query)
             ->assertUnprocessable()
@@ -172,8 +177,9 @@ class IndexClientQuoteTest extends TestCase
 
     public function test_responses_are_json_without_a_json_accept_header_and_zero_padded_ids_resolve(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create();
         $quote = Quote::factory()->for($client)->create();
 
         $this->get('/api/v1/clients/0'.$client->id.'/quotes', ['Accept' => 'text/html'])

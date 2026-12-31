@@ -42,8 +42,9 @@ class ClientPhoneTest extends TestCase
     #[DataProvider('validPhones')]
     public function test_update_normalizes_and_persists_valid_phones(string $input, string $normalized): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create(['phone' => '2133335678']);
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create(['phone' => '2133335678']);
 
         $this->patchJson('/api/v1/clients/'.$client->id, ['phone' => $input])
             ->assertOk()->assertJsonPath('data.phone', $normalized);
@@ -75,8 +76,9 @@ class ClientPhoneTest extends TestCase
     #[DataProvider('invalidPhones')]
     public function test_invalid_phones_are_rejected_without_inserts_or_updates(mixed $phone): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create(['phone' => '4133331234'])->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create(['phone' => '4133331234'])->refresh();
         $attributes = $client->getAttributes();
         $count = Client::query()->count();
 
@@ -136,9 +138,10 @@ class ClientPhoneTest extends TestCase
 
     public function test_phone_is_not_unique_on_create_or_update(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $existing = Client::factory()->create(['phone' => '11999991234'])->refresh();
-        $other = Client::factory()->create(['phone' => '2133335678']);
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $existing = Client::factory()->for($user)->create(['phone' => '11999991234'])->refresh();
+        $other = Client::factory()->for($user)->create(['phone' => '2133335678']);
         $original = $existing->getAttributes();
 
         $this->postJson('/api/v1/clients', ['name' => 'Mesmo telefone', 'phone' => '+55 (11) 99999-1234'])
@@ -153,8 +156,9 @@ class ClientPhoneTest extends TestCase
     #[DataProvider('emptyPhones')]
     public function test_null_and_empty_phones_are_optional_and_can_clear_a_phone(?string $phone): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create(['phone' => '11999991234']);
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create(['phone' => '11999991234']);
 
         $response = $this->postJson('/api/v1/clients', ['name' => 'Telefone opcional', 'phone' => $phone])
             ->assertCreated()->assertJsonPath('data.phone', null);
@@ -173,8 +177,9 @@ class ClientPhoneTest extends TestCase
 
     public function test_patch_without_phone_preserves_legacy_value(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create(['phone' => 'legacy-invalid-phone']);
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create(['phone' => 'legacy-invalid-phone']);
 
         $this->patchJson('/api/v1/clients/'.$client->id, ['name' => 'Atualizado'])
             ->assertOk()->assertJsonPath('data.phone', 'legacy-invalid-phone');

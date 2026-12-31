@@ -17,7 +17,7 @@ class ClientQuoteController extends Controller
 
     public function index(IndexClientQuoteRequest $request, Client $client): JsonResponse
     {
-        $quotes = $this->clientQuoteQueryService->index($client->getKey(), $request->validated());
+        $quotes = $this->clientQuoteQueryService->index($client->getKey(), $request->validated(), (int) $request->user()->getAuthIdentifier());
         $quotes->appends($request->safe()->only(['per_page']));
 
         return ClientQuoteResource::collection($quotes)

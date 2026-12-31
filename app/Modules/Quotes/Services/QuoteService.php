@@ -30,9 +30,10 @@ class QuoteService
      * @param  array{query?: string|null, per_page?: int|string, page?: int|string}  $filters
      * @return LengthAwarePaginator<int, Quote>
      */
-    public function index(array $filters): LengthAwarePaginator
+    public function index(array $filters, int $userId): LengthAwarePaginator
     {
         return $this->quoteRepository->paginate(
+            $userId,
             (int) ($filters['per_page'] ?? 15),
             (int) ($filters['page'] ?? 1),
             $filters['query'] ?? null,
@@ -184,10 +185,14 @@ class QuoteService
     /**
      * @param  array{client_id: int|string, service_address: string, description: string, total_cents: int|string, payment_terms?: string|null, items?: list<array{description: string}>}  $data
      */
-    public function create(array $data): Quote
+    public function create(array $data, int $userId): Quote
     {
-        return DB::transaction(function () use ($data): Quote {
+        return DB::transaction(function () use ($data, $userId): Quote {
             $client = $this->clientRepository->findByIdForUpdateOrFail((int) $data['client_id']);
+
+            if ((int) $client->user_id !== $userId) {
+                throw (new ModelNotFoundException)->setModel($client::class, [$client->getKey()]);
+            }
 
             return $this->quoteRepository->create(
                 ['client_id' => $client->getKey(), 'number' => 'QUO-'.Str::ulid(), 'work_status' => 'open'],

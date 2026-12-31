@@ -62,8 +62,33 @@ class WhatsAppConfigurationTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_configuration_is_read_again_for_each_client(): void
+    {
+        $first = Http::whatsapp();
+        config(['services.whatsapp.access_token' => null]);
+
+        $this->assertInstanceOf(PendingRequest::class, $first);
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Configure WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_GRAPH_VERSION before using WhatsApp.');
+
+        Http::whatsapp();
+    }
+
+    public function test_missing_configuration_takes_precedence_over_invalid_format(): void
+    {
+        config([
+            'services.whatsapp.phone_number_id' => 'invalid',
+            'services.whatsapp.graph_version' => null,
+        ]);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Configure WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_GRAPH_VERSION before using WhatsApp.');
+
+        Http::whatsapp();
+    }
+
     #[DataProvider('invalidConfiguration')]
-    public function test_missing_or_invalid_configuration_fails_before_any_request(string $key, mixed $value): void
+    public function test_missing_or_invalid_configuration_fails_before_any_request(string $key, mixed $value, string $message): void
     {
         config(['services.whatsapp.'.$key => $value]);
 
@@ -71,6 +96,7 @@ class WhatsAppConfigurationTest extends TestCase
             Http::whatsapp();
             $this->fail('Expected invalid configuration to be rejected.');
         } catch (LogicException $exception) {
+            $this->assertSame($message, $exception->getMessage());
             $this->assertStringNotContainsString('fake-whatsapp-token', $exception->getMessage());
             Http::assertNothingSent();
         }
@@ -78,13 +104,25 @@ class WhatsAppConfigurationTest extends TestCase
 
     public static function invalidConfiguration(): array
     {
+        $missingConfiguration = 'Configure WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_GRAPH_VERSION before using WhatsApp.';
+        $invalidFormat = 'Invalid WhatsApp Phone Number ID or Graph API version configuration.';
+
         return [
-            'missing token' => ['access_token', null],
-            'blank token' => ['access_token', ' '],
-            'missing phone' => ['phone_number_id', null],
-            'phone is not ID' => ['phone_number_id', '+55 42 99999-9999'],
-            'missing version' => ['graph_version', null],
-            'version is not a path' => ['graph_version', 'v23.0/other'],
+            'missing token' => ['access_token', null, $missingConfiguration],
+            'blank token' => ['access_token', " \t\n\r\0\x0B", $missingConfiguration],
+            'numeric token' => ['access_token', 123, $missingConfiguration],
+            'array token' => ['access_token', [], $missingConfiguration],
+            'missing phone' => ['phone_number_id', null, $missingConfiguration],
+            'blank phone' => ['phone_number_id', ' ', $missingConfiguration],
+            'numeric phone' => ['phone_number_id', 123456789, $missingConfiguration],
+            'phone is not ID' => ['phone_number_id', '+55 42 99999-9999', $invalidFormat],
+            'phone has trailing newline' => ['phone_number_id', "123456789\n", $invalidFormat],
+            'missing version' => ['graph_version', null, $missingConfiguration],
+            'blank version' => ['graph_version', ' ', $missingConfiguration],
+            'boolean version' => ['graph_version', false, $missingConfiguration],
+            'version is not a path' => ['graph_version', 'v23.0/other', $invalidFormat],
+            'version has zero major' => ['graph_version', 'v0.1', $invalidFormat],
+            'version has trailing newline' => ['graph_version', "v23.0\n", $invalidFormat],
         ];
     }
 }

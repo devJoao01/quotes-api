@@ -43,8 +43,9 @@ class ClientDocumentTest extends TestCase
     #[DataProvider('validDocuments')]
     public function test_update_normalizes_and_persists_valid_documents(string $input, string $normalized): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create(['document' => null]);
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create(['document' => null]);
 
         $this->patchJson('/api/v1/clients/'.$client->id, ['document' => $input])
             ->assertOk()
@@ -71,8 +72,9 @@ class ClientDocumentTest extends TestCase
     #[DataProvider('invalidDocuments')]
     public function test_invalid_documents_are_rejected_without_inserts_or_updates(mixed $document): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create()->refresh();
         $attributes = $client->getAttributes();
         $count = Client::query()->count();
 
@@ -124,9 +126,10 @@ class ClientDocumentTest extends TestCase
     #[DataProvider('equivalentDocuments')]
     public function test_uniqueness_compares_canonical_documents_on_create_and_update(string $stored, string $input): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $existing = Client::factory()->create(['document' => $stored])->refresh();
-        $other = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $existing = Client::factory()->for($user)->create(['document' => $stored])->refresh();
+        $other = Client::factory()->for($user)->create()->refresh();
         $original = $existing->getAttributes();
         $otherOriginal = $other->getAttributes();
         $count = Client::query()->count();
@@ -158,8 +161,9 @@ class ClientDocumentTest extends TestCase
 
     public function test_patch_without_document_preserves_legacy_value_and_null_can_clear_it(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create(['document' => 'legacy-invalid-document']);
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create(['document' => 'legacy-invalid-document']);
 
         $this->patchJson('/api/v1/clients/'.$client->id, ['name' => 'Atualizado'])
             ->assertOk()->assertJsonPath('data.document', 'legacy-invalid-document');

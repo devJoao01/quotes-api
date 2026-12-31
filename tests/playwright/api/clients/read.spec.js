@@ -106,21 +106,23 @@ test.describe('GET /api/v1/clients', { tag: ['@api', '@clients'] }, () => {
             expect(response.status()).toBe(status);
             const body = await response.json();
 
-            if (status === 200) {
-                expect(body.message).toBe('Clientes consultados com sucesso.');
-                const allClients = await listClients(request);
-                expect(allClients).toContainEqual(client);
-                expect(body.data).toEqual(allClients.slice(0, perPage));
-                expect(body.meta).toMatchObject({ total: allClients.length, per_page: perPage, current_page: 1, last_page: Math.ceil(allClients.length / perPage) });
-                expect(body.links.prev).toBeNull();
-                if (allClients.length <= perPage) {
-                    expect(body.links.next).toBeNull();
-                } else {
-                    expect(body.links.next).toEqual(expect.any(String));
-                }
-            } else {
+            if (status !== 200) {
                 expect(body).toEqual({ message, errors: { per_page: [message] } });
+                return;
             }
+
+            expect(body.message).toBe('Clientes consultados com sucesso.');
+            const allClients = await listClients(request);
+            expect(allClients).toContainEqual(client);
+            expect(body.data).toEqual(allClients.slice(0, perPage));
+            expect(body.meta).toMatchObject({ total: allClients.length, per_page: perPage, current_page: 1, last_page: Math.ceil(allClients.length / perPage) });
+            expect(body.links.prev).toBeNull();
+            if (allClients.length <= perPage) {
+                expect(body.links.next).toBeNull();
+                return;
+            }
+
+            expect(body.links.next).toEqual(expect.any(String));
         });
     }
 });

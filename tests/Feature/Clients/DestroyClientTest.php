@@ -35,9 +35,10 @@ class DestroyClientTest extends TestCase
 
     public function test_a_real_token_can_delete_only_the_requested_client_without_quotes(): void
     {
-        $token = User::factory()->create()->createToken('delete-client');
-        $client = Client::factory()->create();
-        $otherClient = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        $token = $user->createToken('delete-client');
+        $client = Client::factory()->for($user)->create();
+        $otherClient = Client::factory()->for($user)->create()->refresh();
         $quote = Quote::factory()->for($otherClient)->create()->refresh();
         $otherAttributes = $otherClient->getAttributes();
         $quoteAttributes = $quote->getAttributes();
@@ -61,8 +62,9 @@ class DestroyClientTest extends TestCase
 
     public function test_a_client_with_only_the_required_name_can_be_deleted(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create([
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create([
             'document' => null,
             'email' => null,
             'phone' => null,
@@ -77,8 +79,9 @@ class DestroyClientTest extends TestCase
     #[DataProvider('linkedQuoteStates')]
     public function test_a_client_with_quotes_cannot_be_deleted_regardless_of_work_status(string $status): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create()->refresh();
         $quote = Quote::factory()->for($client)->create(['work_status' => $status])->refresh();
         $attributes = $client->getAttributes();
         $quoteAttributes = $quote->getAttributes();
@@ -109,8 +112,9 @@ class DestroyClientTest extends TestCase
 
     public function test_a_deleted_client_cannot_be_retrieved_or_deleted_again(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create();
 
         $this->deleteJson('/api/v1/clients/'.$client->id)->assertOk();
 
@@ -138,8 +142,9 @@ class DestroyClientTest extends TestCase
 
     public function test_a_zero_padded_existing_id_resolves_and_deletes_the_client(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create()->refresh();
         $this->deleteJson('/api/v1/clients/0'.$client->id)
             ->assertOk()
             ->assertHeader('Content-Type', 'application/json')
@@ -151,8 +156,9 @@ class DestroyClientTest extends TestCase
     #[DataProvider('invalidIdentifiers')]
     public function test_invalid_or_out_of_range_identifiers_return_404_without_deleting_clients(string $id): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create();
         $clientCount = Client::query()->count();
 
         $this->deleteJson('/api/v1/clients/'.$id)
@@ -216,8 +222,9 @@ class DestroyClientTest extends TestCase
     #[DataProvider('nonJsonAcceptHeaders')]
     public function test_success_not_found_and_linked_quotes_responses_are_json_without_json_accept(array $headers): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create();
 
         $this->delete('/api/v1/clients/'.$client->id, [], $headers)
             ->assertOk()
@@ -229,7 +236,7 @@ class DestroyClientTest extends TestCase
             ->assertHeader('Content-Type', 'application/json')
             ->assertExactJson(['message' => 'Cliente não encontrado.']);
 
-        $protectedClient = Client::factory()->create();
+        $protectedClient = Client::factory()->for($user)->create();
         Quote::factory()->for($protectedClient)->create();
 
         $this->delete('/api/v1/clients/'.$protectedClient->id, [], $headers)
@@ -266,8 +273,9 @@ class DestroyClientTest extends TestCase
 
     public function test_a_failure_after_deletion_rolls_back_the_record(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $client = Client::factory()->create()->refresh();
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+        $client = Client::factory()->for($user)->create()->refresh();
         $attributes = $client->getAttributes();
         $repository = Mockery::mock(ClientRepositoryContract::class);
         $repository->shouldReceive('findByIdForUpdateOrFail')->once()->with($client->id)->andReturn($client);

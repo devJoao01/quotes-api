@@ -1,5 +1,6 @@
 <?php
 
+use App\Integrations\Asaas\Providers\AsaasServiceProvider;
 use App\Integrations\Sinpres\Providers\SinpresServiceProvider;
 use App\Integrations\Storage\Providers\StorageServiceProvider;
 use App\Integrations\WhatsApp\Providers\WhatsAppServiceProvider;
@@ -16,4 +17,5 @@ return [
     WhatsAppServiceProvider::class,
     StorageServiceProvider::class,
     SinpresServiceProvider::class,
+    AsaasServiceProvider::class,
 ];
