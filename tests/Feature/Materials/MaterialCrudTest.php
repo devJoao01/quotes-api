@@ -24,7 +24,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use LogicException;
-use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
@@ -192,7 +191,7 @@ class MaterialCrudTest extends TestCase
         $this->assertNotSame($oldKey, $material->image_key);
         Storage::disk('s3')->assertExists($material->image_key);
         Storage::disk('s3')->assertMissing($oldKey);
-        $this->assertCount(1, Storage::disk('s3')->allFiles());
+        Storage::disk('s3')->assertCount('/', 1, recursive: true);
     }
 
     public function test_explicit_image_removal_keeps_the_material_and_deletes_the_object(): void
@@ -334,24 +333,23 @@ class MaterialCrudTest extends TestCase
     {
         $user = $this->authenticate();
         $quote = Quote::factory()->for(Client::factory()->for($user))->create();
-        $storage = Mockery::mock(FileStorageContract::class);
+        $storage = $this->mock(FileStorageContract::class);
         $storage->shouldReceive('store')->once()->andThrow(new FileStorageException('store'));
-        $this->app->instance(FileStorageContract::class, $storage);
 
         $this->postJson($this->path($quote), ['name' => 'Pincel', 'quantity' => 1, 'image' => UploadedFile::fake()->image('a.png')])
-            ->assertStatus(503)->assertExactJson(['message' => __('materials.storage_unavailable')]);
+            ->assertServiceUnavailable()->assertExactJson(['message' => __('materials.storage_unavailable')]);
         $this->assertSame(0, $quote->materials()->count());
     }
 
     public function test_a_database_failure_after_upload_rolls_back_and_removes_the_new_object(): void
     {
         $quote = Quote::factory()->create();
-        $repository = Mockery::mock(MaterialsRepository::class)->makePartial();
+        $repository = $this->partialMock(MaterialsRepository::class);
         $repository->shouldReceive('create')->once()->andReturnUsing(function (Quote $quote, array $data): never {
             $quote->materials()->create($data);
             throw new RuntimeException('Simulated database failure.');
         });
-        $this->app->instance(MaterialsRepositoryContract::class, $repository);
+        $this->instance(MaterialsRepositoryContract::class, $repository);
 
         try {
             $this->app->make(MaterialsService::class)->create($quote, ['name' => 'Pincel', 'quantity' => 1, 'image' => UploadedFile::fake()->image('a.png')]);
@@ -369,13 +367,12 @@ class MaterialCrudTest extends TestCase
         $material = QuoteMaterial::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->withImage()->create()->refresh();
         $attributes = $material->getAttributes();
         Storage::disk('s3')->put($material->image_key, 'old image');
-        $storage = Mockery::mock(FileStorageContract::class);
+        $storage = $this->mock(FileStorageContract::class);
         $storage->shouldReceive('store')->once()->andThrow(new FileStorageException('store'));
-        $this->app->instance(FileStorageContract::class, $storage);
 
         $this->postJson($this->path($material->quote, $material), [
             '_method' => 'PATCH', 'image' => UploadedFile::fake()->image('new.png'),
-        ])->assertStatus(503);
+        ])->assertServiceUnavailable();
         $this->assertSame($attributes, $material->fresh()->getAttributes());
         Storage::disk('s3')->assertExists($material->image_key);
     }
@@ -384,12 +381,12 @@ class MaterialCrudTest extends TestCase
     {
         $material = QuoteMaterial::factory()->withImage()->create();
         Storage::disk('s3')->put($material->image_key, 'old image');
-        $repository = Mockery::mock(MaterialsRepository::class)->makePartial();
+        $repository = $this->partialMock(MaterialsRepository::class);
         $repository->shouldReceive('delete')->once()->andReturnUsing(function (QuoteMaterial $material): never {
             $material->delete();
             throw new RuntimeException('Simulated database failure.');
         });
-        $this->app->instance(MaterialsRepositoryContract::class, $repository);
+        $this->instance(MaterialsRepositoryContract::class, $repository);
 
         try {
             $this->app->make(MaterialsService::class)->destroy($material->quote, $material);
@@ -406,12 +403,12 @@ class MaterialCrudTest extends TestCase
         $material = QuoteMaterial::factory()->withImage()->create();
         $oldKey = $material->image_key;
         Storage::disk('s3')->put($oldKey, 'old image');
-        $repository = Mockery::mock(MaterialsRepository::class)->makePartial();
+        $repository = $this->partialMock(MaterialsRepository::class);
         $repository->shouldReceive('update')->once()->andReturnUsing(function (QuoteMaterial $material, array $data): never {
             $material->update($data);
             throw new RuntimeException('Simulated database failure.');
         });
-        $this->app->instance(MaterialsRepositoryContract::class, $repository);
+        $this->instance(MaterialsRepositoryContract::class, $repository);
 
         try {
             $this->app->make(MaterialsService::class)->update($material->quote, $material, ['image' => UploadedFile::fake()->image('new.png')]);
@@ -427,9 +424,8 @@ class MaterialCrudTest extends TestCase
     {
         $user = $this->authenticate();
         $material = QuoteMaterial::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->withImage()->create();
-        $storage = Mockery::mock(FileStorageContract::class);
+        $storage = $this->mock(FileStorageContract::class);
         $storage->shouldReceive('delete')->with($material->image_key)->once()->andThrow(new FileStorageException('delete'));
-        $this->app->instance(FileStorageContract::class, $storage);
         Exceptions::fake();
         Log::spy();
 

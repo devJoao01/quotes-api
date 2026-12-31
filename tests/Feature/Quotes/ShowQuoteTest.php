@@ -75,7 +75,7 @@ class ShowQuoteTest extends TestCase
             ->assertJsonMissingPath('data.receipts')
             ->assertJsonMissingPath('data.expenses');
 
-        $this->assertSame([$firstItem->id, $tiedItem->id, $lastItem->id], array_column($response->json('data.versions.0.items'), 'id'));
+        $this->assertSame([$firstItem->id, $tiedItem->id, $lastItem->id], $response->collect('data.versions.0.items')->pluck('id')->all());
         foreach ($response->json('data.versions') as $version) {
             $this->assertArrayNotHasKey('approval_token_hash', $version);
             $this->assertArrayNotHasKey('approval_token', $version);

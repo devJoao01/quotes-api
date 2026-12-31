@@ -12,7 +12,6 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use LogicException;
-use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
@@ -52,7 +51,7 @@ class DestroyClientTest extends TestCase
             ->assertHeader('Content-Type', 'application/json')
             ->assertExactJson(['message' => 'Cliente excluído com sucesso.']);
 
-        $this->assertDatabaseMissing('clients', ['id' => $client->id]);
+        $this->assertModelMissing($client);
         $this->assertSame($clientCount - 1, Client::query()->count());
         $this->assertSame($quoteCount, Quote::query()->count());
         $this->assertSame($otherAttributes, $otherClient->fresh()->getAttributes());
@@ -73,7 +72,7 @@ class DestroyClientTest extends TestCase
 
         $this->deleteJson('/api/v1/clients/'.$client->id)->assertOk();
 
-        $this->assertDatabaseMissing('clients', ['id' => $client->id]);
+        $this->assertModelMissing($client);
     }
 
     #[DataProvider('linkedQuoteStates')]
@@ -150,7 +149,7 @@ class DestroyClientTest extends TestCase
             ->assertHeader('Content-Type', 'application/json')
             ->assertExactJson(['message' => 'Cliente excluído com sucesso.']);
 
-        $this->assertDatabaseMissing('clients', ['id' => $client->id]);
+        $this->assertModelMissing($client);
     }
 
     #[DataProvider('invalidIdentifiers')]
@@ -166,7 +165,7 @@ class DestroyClientTest extends TestCase
             ->assertHeader('Content-Type', 'application/json');
 
         $this->assertSame($clientCount, Client::query()->count());
-        $this->assertDatabaseHas('clients', ['id' => $client->id]);
+        $this->assertModelExists($client);
     }
 
     /**
@@ -244,7 +243,7 @@ class DestroyClientTest extends TestCase
             ->assertHeader('Content-Type', 'application/json')
             ->assertJsonValidationErrors(['client']);
 
-        $this->assertDatabaseHas('clients', ['id' => $protectedClient->id]);
+        $this->assertModelExists($protectedClient);
     }
 
     /**
@@ -260,7 +259,7 @@ class DestroyClientTest extends TestCase
             ->assertHeader('Content-Type', 'application/json')
             ->assertHeaderMissing('Location');
 
-        $this->assertDatabaseHas('clients', ['id' => $client->id]);
+        $this->assertModelExists($client);
     }
 
     /**
@@ -277,7 +276,7 @@ class DestroyClientTest extends TestCase
         Sanctum::actingAs($user);
         $client = Client::factory()->for($user)->create()->refresh();
         $attributes = $client->getAttributes();
-        $repository = Mockery::mock(ClientRepositoryContract::class);
+        $repository = $this->mock(ClientRepositoryContract::class);
         $repository->shouldReceive('findByIdForUpdateOrFail')->once()->with($client->id)->andReturn($client);
         $repository->shouldReceive('hasQuotes')->once()->with($client)->andReturnFalse();
         $repository->shouldReceive('delete')->once()->with($client)->andReturnUsing(function (Client $client): void {
@@ -285,7 +284,6 @@ class DestroyClientTest extends TestCase
 
             throw new RuntimeException('Simulated deletion failure.');
         });
-        $this->instance(ClientRepositoryContract::class, $repository);
         $this->withoutExceptionHandling();
 
         try {

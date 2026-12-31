@@ -104,7 +104,8 @@ function webhookLogs(array $input): array
                 'level' => preg_match('/\]\s+\S+\.(INFO|WARNING):/', $line, $level) === 1 ? $level[1] : 'UNKNOWN',
             ];
             if (is_array($context['error_codes'] ?? null)) {
-                $record['error_codes'] = array_values(array_filter($context['error_codes'], 'is_int'));
+                $record['error_codes'] = collect($context['error_codes'])
+                    ->filter(static fn (mixed $code): bool => is_int($code))->values()->all();
             }
             $records[] = $record;
         }

@@ -228,7 +228,7 @@ class MaterialSuggestionTest extends TestCase
 
     public function test_the_complete_http_flow_reuses_cached_normalized_suggestions(): void
     {
-        $this->app->forgetInstance(SinpresCatalogService::class);
+        $this->forgetMock(SinpresCatalogService::class);
         Sanctum::actingAs(User::factory()->make());
         config(['cache.default' => 'array', 'services.sinpres.cache_ttl' => 300]);
         Http::fake(['api.sinpres.com.br/*' => Http::response([
@@ -246,7 +246,7 @@ class MaterialSuggestionTest extends TestCase
 
     public function test_a_transport_exception_with_an_http_response_is_safely_rendered_as_503(): void
     {
-        $this->app->forgetInstance(SinpresCatalogService::class);
+        $this->forgetMock(SinpresCatalogService::class);
         Sanctum::actingAs(User::factory()->make());
         config(['services.sinpres.cache_ttl' => 0]);
         Http::fake(static fn () => throw Http::failedRequest(
@@ -254,7 +254,7 @@ class MaterialSuggestionTest extends TestCase
         ));
 
         $this->getJson('/api/v1/materials/suggestions?query=cimento')
-            ->assertStatus(503)
+            ->assertServiceUnavailable()
             ->assertHeader('Retry-After', '30')
             ->assertExactJson(['message' => __('materials.catalog_unavailable')]);
     }
@@ -270,7 +270,7 @@ class MaterialSuggestionTest extends TestCase
         $this->catalog->shouldReceive($method)->once()
             ->andThrow(new SinpresRequestException($status, $retryAfter));
 
-        $response = $this->getJson($path)->assertStatus(503)->assertExactJson([
+        $response = $this->getJson($path)->assertServiceUnavailable()->assertExactJson([
             'message' => __('materials.catalog_unavailable'),
         ]);
 

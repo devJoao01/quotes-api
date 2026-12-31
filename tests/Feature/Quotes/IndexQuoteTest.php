@@ -51,7 +51,7 @@ class IndexQuoteTest extends TestCase
             ->assertJsonPath('message', 'Orçamentos consultados com sucesso.')
             ->assertJsonStructure(['links' => ['first', 'last', 'prev', 'next'], 'meta']);
 
-        $this->assertSame(array_slice($expectedIds, 0, 15), array_column($response->json('data'), 'id'));
+        $this->assertSame(array_slice($expectedIds, 0, 15), $response->collect('data')->pluck('id')->all());
         foreach ($response->json('data') as $summary) {
             $this->assertArrayNotHasKey('versions', $summary);
             $this->assertArrayHasKey('client_id', $summary);
@@ -85,7 +85,7 @@ class IndexQuoteTest extends TestCase
             ->assertOk()->assertJsonCount(2, 'data')
             ->assertJsonPath('meta.total', 3)
             ->assertJsonPath('meta.last_page', 2);
-        $this->assertSame([$secondAtSameTime->id, $firstAtSameTime->id], array_column($response->json('data'), 'id'));
+        $this->assertSame([$secondAtSameTime->id, $firstAtSameTime->id], $response->collect('data')->pluck('id')->all());
 
         foreach (['first', 'last', 'next'] as $key) {
             parse_str(parse_url($response->json('links.'.$key), PHP_URL_QUERY), $linkParameters);
@@ -149,7 +149,7 @@ class IndexQuoteTest extends TestCase
 
         $response = $this->getJson('/api/v1/quotes?query=0&per_page=100')
             ->assertOk()->assertJsonPath('meta.total', count($expectedIds));
-        $this->assertSame(array_slice($expectedIds, 0, 100), array_column($response->json('data'), 'id'));
+        $this->assertSame(array_slice($expectedIds, 0, 100), $response->collect('data')->pluck('id')->all());
         $this->assertContains($match->id, $expectedIds);
         $this->assertNotContains($unmatched->id, $expectedIds);
     }

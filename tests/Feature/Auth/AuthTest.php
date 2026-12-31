@@ -81,7 +81,7 @@ class AuthTest extends TestCase
         $this->requestWithToken('GET', '/api/v1/auth/me', $token->plainTextToken)
             ->assertOk()->assertJsonPath('data.id', $user->id);
         $this->requestWithToken('POST', '/api/v1/auth/logout', $token->plainTextToken)->assertOk();
-        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $storedToken->id]);
+        $this->assertModelMissing($storedToken);
     }
 
     public function test_login_succeeds_after_a_token_authenticated_request_in_the_same_application(): void
@@ -103,7 +103,7 @@ class AuthTest extends TestCase
             ->assertJsonPath('data.id', $user->id);
 
         $this->assertNotSame($firstToken, $secondLogin->json('token'));
-        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $storedToken->id]);
+        $this->assertModelMissing($storedToken);
         $this->assertSame(1, $user->tokens()->count());
         $this->requestWithToken('GET', '/api/v1/auth/me', $firstToken)->assertUnauthorized();
         $this->requestWithToken('GET', '/api/v1/auth/me', $secondLogin->json('token'))->assertOk();
@@ -114,8 +114,9 @@ class AuthTest extends TestCase
         $this->app['config']->set('hashing.driver', 'bcrypt');
         $this->app['config']->set('hashing.bcrypt.rounds', 6);
         Hash::forgetDrivers();
-        $user = User::factory()->create();
+        $user = User::factory()->create(['password' => Hash::make('password')]);
         $passwordHash = $user->password;
+        $this->assertSame(6, Hash::info($passwordHash)['options']['cost']);
         $oldToken = $user->createToken('old-device');
 
         $this->app['config']->set('hashing.bcrypt.rounds', 7);
@@ -131,7 +132,7 @@ class AuthTest extends TestCase
         $this->assertNotSame($passwordHash, $updatedHash);
         $this->assertTrue(Hash::check('password', $updatedHash));
         $this->assertFalse(Hash::needsRehash($updatedHash));
-        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $oldToken->accessToken->id]);
+        $this->assertModelMissing($oldToken->accessToken);
         $this->assertSame(1, $user->tokens()->count());
         $this->requestWithToken('GET', '/api/v1/auth/me', $response->json('token'))->assertOk();
     }
@@ -141,8 +142,9 @@ class AuthTest extends TestCase
         $this->app['config']->set('hashing.driver', 'bcrypt');
         $this->app['config']->set('hashing.bcrypt.rounds', 6);
         Hash::forgetDrivers();
-        $user = User::factory()->create();
+        $user = User::factory()->create(['password' => Hash::make('password')]);
         $passwordHash = $user->password;
+        $this->assertSame(6, Hash::info($passwordHash)['options']['cost']);
         $token = $user->createToken('existing');
 
         $this->app['config']->set('hashing.bcrypt.rounds', 7);
@@ -178,9 +180,9 @@ class AuthTest extends TestCase
             'password' => 'password',
         ])->assertOk();
 
-        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $oldToken->accessToken->id]);
-        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $secondToken->accessToken->id]);
-        $this->assertDatabaseHas('personal_access_tokens', ['id' => $otherToken->accessToken->id]);
+        $this->assertModelMissing($oldToken->accessToken);
+        $this->assertModelMissing($secondToken->accessToken);
+        $this->assertModelExists($otherToken->accessToken);
         $this->assertSame(1, $user->tokens()->count());
 
         $this->requestWithToken('GET', '/api/v1/auth/me', $oldToken->plainTextToken)->assertUnauthorized();
@@ -237,7 +239,7 @@ class AuthTest extends TestCase
             ->assertExactJson(['message' => __('auth.failed')]);
 
         $this->assertSame(1, $user->tokens()->count());
-        $this->assertDatabaseHas('personal_access_tokens', ['id' => $token->accessToken->id]);
+        $this->assertModelExists($token->accessToken);
         $this->requestWithToken('GET', '/api/v1/auth/me', $token->plainTextToken)->assertOk();
     }
 
@@ -291,8 +293,8 @@ class AuthTest extends TestCase
             ->assertOk()
             ->assertExactJson(['message' => __('auth.logout')]);
 
-        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $currentToken->accessToken->id]);
-        $this->assertDatabaseHas('personal_access_tokens', ['id' => $otherToken->accessToken->id]);
+        $this->assertModelMissing($currentToken->accessToken);
+        $this->assertModelExists($otherToken->accessToken);
         $this->requestWithToken('GET', '/api/v1/auth/me', $currentToken->plainTextToken)->assertUnauthorized();
         $this->requestWithToken('POST', '/api/v1/auth/logout', $currentToken->plainTextToken)->assertUnauthorized();
         $this->requestWithToken('GET', '/api/v1/auth/me', $otherToken->plainTextToken)->assertOk();
@@ -315,7 +317,7 @@ class AuthTest extends TestCase
 
         $this->requestWithToken($method, $uri, $token->plainTextToken.'tampered')->assertUnauthorized();
 
-        $this->assertDatabaseHas('personal_access_tokens', ['id' => $token->accessToken->id]);
+        $this->assertModelExists($token->accessToken);
     }
 
     #[DataProvider('protectedEndpoints')]
@@ -326,7 +328,7 @@ class AuthTest extends TestCase
 
         $this->requestWithToken($method, $uri, $token->plainTextToken)->assertUnauthorized();
 
-        $this->assertDatabaseHas('personal_access_tokens', ['id' => $token->accessToken->id]);
+        $this->assertModelExists($token->accessToken);
     }
 
     /**
@@ -394,7 +396,7 @@ class AuthTest extends TestCase
                 'email' => 'different@example.test',
                 'password' => 'password',
             ], $headers)
-                ->assertStatus(429)
+                ->assertTooManyRequests()
                 ->assertHeader('Content-Type', 'application/json')
                 ->assertHeader('X-RateLimit-Limit', '5')
                 ->assertHeader('X-RateLimit-Remaining', '0')
@@ -423,6 +425,10 @@ class AuthTest extends TestCase
     {
         Auth::forgetGuards();
 
-        return $this->json($method, $uri, [], ['Authorization' => 'Bearer '.$token]);
+        try {
+            return $this->withToken($token)->json($method, $uri);
+        } finally {
+            $this->withoutToken();
+        }
     }
 }

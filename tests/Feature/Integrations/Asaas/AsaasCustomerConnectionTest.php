@@ -204,7 +204,7 @@ class AsaasCustomerConnectionTest extends TestCase
         $intent = AsaasCustomer::factory()->for($account, 'account')->for($client)->create()->refresh();
         $before = $intent->getRawOriginal();
         $this->deleteJson('/api/v1/clients/'.$client->id)->assertUnprocessable()->assertJsonValidationErrors('client');
-        $this->assertNotNull($client->fresh());
+        $this->assertModelExists($client);
         $this->assertSame($before, $intent->fresh()->getRawOriginal());
         Http::assertNothingSent();
     }

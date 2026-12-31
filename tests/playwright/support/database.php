@@ -8,8 +8,10 @@ use App\Modules\Quotes\Models\Quote;
 use App\Modules\Quotes\Models\QuoteItem;
 use App\Modules\Quotes\Models\QuoteVersion;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 if (PHP_SAPI !== 'cli') {
@@ -35,6 +37,7 @@ if (! $app->environment(['local', 'testing'])
 }
 
 $result = match ($input['operation'] ?? null) {
+    'client-data' => clientData($input),
     'provision-user' => provisionUser($input),
     'cleanup-user' => cleanupUser($input),
     'cleanup-quotes' => cleanupQuotes($input),
@@ -49,6 +52,26 @@ $result = match ($input['operation'] ?? null) {
 };
 
 echo json_encode($result, JSON_THROW_ON_ERROR);
+
+/**
+ * @param  array<string, mixed>  $input
+ * @return array{name: string, document: string, email: string, phone: string, address: string}
+ */
+function clientData(array $input): array
+{
+    $data = Validator::make($input, [
+        'runId' => ['required', 'string', 'uuid'],
+    ])->validate();
+    $runId = $data['runId'];
+
+    return Arr::only(Client::factory()->raw([
+        'user_id' => null,
+        'name' => 'E2E Client '.$runId,
+        'email' => 'e2e-'.$runId.'@example.test',
+        'phone' => '41999991234',
+        'address' => 'Rua de Teste, 123, Curitiba - PR',
+    ]), ['name', 'document', 'email', 'phone', 'address']);
+}
 
 /** @return array{enabled: bool, pdf_template_configured: bool} */
 function whatsappSendPrerequisites(): array
@@ -66,18 +89,18 @@ function whatsappSendPrerequisites(): array
  */
 function provisionUser(array $input): array
 {
-    $runId = $input['runId'] ?? '';
-    if (! is_string($runId) || ! Str::isUuid($runId)) {
-        throw new InvalidArgumentException('A unique test run UUID is required.');
-    }
-
-    $password = $input['password'] ?? Str::random(64);
-    if (! is_string($password) || strlen($password) < 32 || strlen($password) > 255) {
-        throw new InvalidArgumentException('A strong temporary test password is required.');
-    }
+    $data = Validator::make([
+        'runId' => $input['runId'] ?? '',
+        'password' => $input['password'] ?? Str::random(64),
+    ], [
+        'runId' => ['required', 'string', 'uuid'],
+        'password' => ['required', 'string', 'min:32', 'max:255'],
+    ])->validate();
+    $runId = $data['runId'];
+    $password = $data['password'];
 
     return DB::transaction(function () use ($runId, $password): array {
-        $user = User::query()->create([
+        $user = User::factory()->create([
             'name' => 'E2E Playwright '.$runId,
             'email' => 'playwright-'.$runId.'@example.test',
             'password' => $password,
@@ -97,10 +120,11 @@ function provisionUser(array $input): array
  */
 function cleanupUser(array $input): array
 {
-    $runId = $input['runId'] ?? '';
-    if (! is_string($runId) || ! Str::isUuid($runId) || ! is_int($input['id'] ?? null) || $input['id'] < 1) {
-        throw new InvalidArgumentException('An owned test user identity is required.');
-    }
+    $data = Validator::make($input, [
+        'runId' => ['required', 'string', 'uuid'],
+        'id' => ['required', 'integer:strict', 'min:1'],
+    ])->validate();
+    $runId = $data['runId'];
 
     return DB::transaction(function () use ($input, $runId): array {
         $user = User::query()->lockForUpdate()->findOrFail($input['id']);

@@ -62,9 +62,9 @@ class WhatsAppWebhookTest extends TestCase
     {
         config(['services.whatsapp.webhook_verify_token' => null]);
         $this->getJson(self::PATH.'?hub.mode=subscribe&hub.verify_token=fake-verification-token&hub.challenge=1')
-            ->assertStatus(503)->assertJsonPath('message', __('whatsapp.webhook_not_configured'));
+            ->assertServiceUnavailable()->assertJsonPath('message', __('whatsapp.webhook_not_configured'));
         config(['services.whatsapp.app_secret' => null]);
-        $this->postJson(self::PATH, $this->payload())->assertStatus(503)
+        $this->postJson(self::PATH, $this->payload())->assertServiceUnavailable()
             ->assertJsonPath('message', __('whatsapp.webhook_not_configured'));
         $this->assertNoStatusLogs();
     }
@@ -164,7 +164,7 @@ class WhatsAppWebhookTest extends TestCase
     public function test_configured_signature_but_missing_phone_number_fails_closed(): void
     {
         config(['services.whatsapp.phone_number_id' => null]);
-        $this->rawPost(json_encode($this->payload(), JSON_THROW_ON_ERROR))->assertStatus(503);
+        $this->rawPost(json_encode($this->payload(), JSON_THROW_ON_ERROR))->assertServiceUnavailable();
         $this->assertNoStatusLogs();
     }
 

@@ -246,7 +246,7 @@ class DecideQuoteTest extends TestCase
                 $target->update(['approved_version_id' => $selected->id]);
                 throw new RuntimeException('Simulated decision persistence failure');
             });
-        $this->app->instance(QuoteRepositoryContract::class, $repository);
+        $this->instance(QuoteRepositoryContract::class, $repository);
         $url = $this->signedUrl($version);
         $this->withoutExceptionHandling();
 

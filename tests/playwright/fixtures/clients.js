@@ -1,27 +1,9 @@
-import { randomInt, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { test as base, expect } from '@playwright/test';
 import { testDatabase } from '../support/database.js';
 
-export function makeClientData() {
-    const identifier = randomUUID();
-    let document;
-
-    do {
-        document = randomInt(0, 1_000_000_000).toString().padStart(9, '0');
-    } while (/^(\d)\1+$/.test(document));
-
-    for (let length = 9; length <= 10; length++) {
-        const sum = [...document].reduce((total, digit, index) => total + Number(digit) * (length + 1 - index), 0);
-        document += ((sum * 10) % 11) % 10;
-    }
-
-    return {
-        name: `E2E Client ${identifier}`,
-        document,
-        email: `e2e-${identifier}@example.test`,
-        phone: '41999991234',
-        address: 'Rua de Teste, 123, Curitiba - PR',
-    };
+export function makeClientData(baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:8082') {
+    return testDatabase('client-data', { runId: randomUUID() }, baseURL);
 }
 
 function assertLocalEnvironment(baseURL) {

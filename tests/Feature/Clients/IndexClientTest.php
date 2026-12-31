@@ -102,14 +102,14 @@ class IndexClientTest extends TestCase
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('meta.total', count($expectedIds))
             ->assertJsonPath('meta.last_page', (int) ceil(count($expectedIds) / 2));
-        $this->assertSame(array_slice($expectedIds, 0, 2), array_column($response->json('data'), 'id'));
+        $this->assertSame(array_slice($expectedIds, 0, 2), $response->collect('data')->pluck('id')->all());
 
         parse_str(parse_url($response->json('links.next'), PHP_URL_QUERY), $nextPageQuery);
         $this->assertSame(['per_page' => '2', 'page' => '2'], $nextPageQuery);
         $next = $this->getJson('/api/v1/clients?'.http_build_query($nextPageQuery))
             ->assertOk()
             ->assertJsonPath('meta.current_page', 2);
-        $this->assertSame(array_slice($expectedIds, 2, 2), array_column($next->json('data'), 'id'));
+        $this->assertSame(array_slice($expectedIds, 2, 2), $next->collect('data')->pluck('id')->all());
     }
 
     public function test_a_page_beyond_the_last_returns_no_clients_but_preserves_the_total(): void
@@ -228,7 +228,7 @@ class IndexClientTest extends TestCase
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('meta.total', 3)
             ->assertJsonPath('meta.last_page', 2);
-        $this->assertSame([$first->id, $second->id], array_column($response->json('data'), 'id'));
+        $this->assertSame([$first->id, $second->id], $response->collect('data')->pluck('id')->all());
 
         foreach (['first', 'last', 'next'] as $link) {
             parse_str(parse_url($response->json('links.'.$link), PHP_URL_QUERY), $parameters);
@@ -261,7 +261,7 @@ class IndexClientTest extends TestCase
             ->assertOk()
             ->assertJsonPath('meta.total', count($expectedIds));
 
-        $this->assertSame(array_slice($expectedIds, 0, 15), array_column($response->json('data'), 'id'));
+        $this->assertSame(array_slice($expectedIds, 0, 15), $response->collect('data')->pluck('id')->all());
 
         foreach (['first', 'last', 'prev', 'next'] as $link) {
             $url = $response->json('links.'.$link);
@@ -290,7 +290,7 @@ class IndexClientTest extends TestCase
             ->assertOk()
             ->assertJsonPath('meta.total', count($expectedIds));
 
-        $this->assertSame(array_slice($expectedIds, 0, 15), array_column($response->json('data'), 'id'));
+        $this->assertSame(array_slice($expectedIds, 0, 15), $response->collect('data')->pluck('id')->all());
     }
 
     public function test_a_query_of_255_characters_is_accepted(): void

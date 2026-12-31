@@ -73,7 +73,7 @@ class AsaasCustomerRecoveryTest extends TestCase
             };
         });
 
-        $this->postJson($this->path($account, $client))->assertStatus(503);
+        $this->postJson($this->path($account, $client))->assertServiceUnavailable();
         $intent = $this->intent($account, $client);
         $this->assertSame('uncertain', $intent->status);
         $this->assertNull($intent->external_id);
@@ -194,7 +194,7 @@ class AsaasCustomerRecoveryTest extends TestCase
                 : Http::response($this->customer($request['externalReference']));
         });
 
-        $this->postJson($this->path($account, $client))->assertStatus(503);
+        $this->postJson($this->path($account, $client))->assertServiceUnavailable();
         $this->assertSame('pending', $this->intent($account, $client)->status);
         $this->postJson($this->path($account, $client))->assertOk()->assertJsonPath('data.status', 'linked');
         $this->assertCount(2, $references);

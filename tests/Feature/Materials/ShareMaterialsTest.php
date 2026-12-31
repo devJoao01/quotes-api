@@ -88,7 +88,9 @@ class ShareMaterialsTest extends TestCase
             $this->assertSame((string) $version->id, $parameters['version']);
             $this->assertSame(strtotime($response->json('data.expires_at')), (int) $parameters['expires']);
         }
-        $this->assertCount(3, array_unique(array_map(fn (string $field): string => $response->json('data.'.$field), ['approval_url', 'pdf_url', 'materials_pdf_url'])));
+        $this->assertCount(3, collect(['approval_url', 'pdf_url', 'materials_pdf_url'])
+            ->map(fn (string $field): string => $response->json('data.'.$field))
+            ->unique());
         $this->assertSame('sent', $version->fresh()->status);
         $this->assertNull($version->quote->fresh()->approved_version_id);
         Queue::assertNothingPushed();
@@ -230,7 +232,7 @@ class ShareMaterialsTest extends TestCase
     {
         $version = $this->draft();
         $version->update(['status' => 'sent', 'sent_at' => now()]);
-        $this->postJson($this->link($version), ['decision' => 'approved'])->assertStatus(405);
+        $this->postJson($this->link($version), ['decision' => 'approved'])->assertMethodNotAllowed();
         $this->assertSame('sent', $version->fresh()->status);
         $this->assertNull($version->quote->fresh()->approved_version_id);
     }
@@ -303,7 +305,7 @@ class ShareMaterialsTest extends TestCase
         Http::assertSent(fn (ClientRequest $request): bool => $request['to'] === '5541999991234'
             && $request['template']['name'] === 'orcamento_com_materiais'
             && $request['template']['language']['code'] === 'pt_BR'
-            && array_column($request['template']['components'][0]['parameters'], 'text') === [
+            && collect($request['template']['components'][0]['parameters'])->pluck('text')->all() === [
                 'Cliente histórico', $version->quote->number, $response->json('data.approval_url'),
                 $response->json('data.pdf_url'), $response->json('data.materials_pdf_url'),
             ]);

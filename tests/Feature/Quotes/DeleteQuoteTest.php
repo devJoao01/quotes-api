@@ -20,7 +20,6 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use LogicException;
-use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
@@ -55,10 +54,10 @@ class DeleteQuoteTest extends TestCase
             'Authorization' => 'Bearer '.$token->plainTextToken,
         ])->assertOk()->assertExactJson(['message' => __('quotes.deleted')]);
 
-        $this->assertDatabaseMissing('quotes', ['id' => $version->quote_id]);
-        $this->assertDatabaseMissing('quote_versions', ['id' => $version->id]);
+        $this->assertModelMissing($version->quote);
+        $this->assertModelMissing($version);
         foreach ($items as $item) {
-            $this->assertDatabaseMissing('quote_items', ['id' => $item->id]);
+            $this->assertModelMissing($item);
         }
         $this->assertSame($clientAttributes, $client->fresh()->getAttributes());
         $this->assertModelExists($other);
@@ -147,7 +146,7 @@ class DeleteQuoteTest extends TestCase
         $version = QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create();
         $item = QuoteItem::factory()->for($version)->create();
         $quote = $version->quote;
-        $repository = Mockery::mock(QuoteRepository::class)->makePartial();
+        $repository = $this->partialMock(QuoteRepository::class);
         $repository->shouldReceive('delete')->once()->andReturnUsing(function (Quote $quote): never {
             (new QuoteRepository)->delete($quote);
             throw new RuntimeException('Simulated deletion failure');

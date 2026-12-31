@@ -3,6 +3,7 @@
 namespace Tests\Feature\Database;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use LogicException;
 use Tests\TestCase;
@@ -21,12 +22,12 @@ class PostgresSchemaTest extends TestCase
 
     public function test_custom_migrations_are_applied_to_the_configured_postgresql_database(): void
     {
-        $files = glob(database_path('migrations/2026_12_11_1800*.php'));
+        $files = File::glob(database_path('migrations/2026_12_11_1800*.php'));
 
         $this->assertIsArray($files);
         $this->assertCount(10, $files);
 
-        $migrations = array_map(fn (string $file): string => basename($file, '.php'), $files);
+        $migrations = collect($files)->map(fn (string $file): string => File::name($file))->all();
 
         $this->assertEqualsCanonicalizing(
             $migrations,
@@ -43,8 +44,8 @@ class PostgresSchemaTest extends TestCase
 
     public function test_snapshots_are_stored_as_native_postgresql_jsonb(): void
     {
-        $versionColumns = array_column(Schema::getColumns('quote_versions'), null, 'name');
-        $invoiceColumns = array_column(Schema::getColumns('fiscal_invoices'), null, 'name');
+        $versionColumns = collect(Schema::getColumns('quote_versions'))->keyBy('name');
+        $invoiceColumns = collect(Schema::getColumns('fiscal_invoices'))->keyBy('name');
 
         $this->assertSame('jsonb', $versionColumns['client_snapshot']['type_name']);
         $this->assertSame('jsonb', $invoiceColumns['request_snapshot']['type_name']);
@@ -52,7 +53,7 @@ class PostgresSchemaTest extends TestCase
 
     public function test_approved_version_foreign_key_exists_in_postgresql(): void
     {
-        $foreignKeys = array_column(Schema::getForeignKeys('quotes'), null, 'name');
+        $foreignKeys = collect(Schema::getForeignKeys('quotes'))->keyBy('name');
         $foreignKey = $foreignKeys['quotes_approved_version_id_id_foreign'];
 
         $this->assertSame(['approved_version_id', 'id'], $foreignKey['columns']);

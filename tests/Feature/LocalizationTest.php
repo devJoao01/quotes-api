@@ -129,6 +129,6 @@ class LocalizationTest extends TestCase
         $english = Arr::dot(Arr::except(Lang::get('validation', [], 'en'), $metadata));
         $portuguese = Arr::dot(Arr::except(Lang::get('validation', [], 'pt_BR'), $metadata));
 
-        $this->assertSame([], array_keys(array_diff_key($english, $portuguese)));
+        $this->assertSame([], collect($english)->diffKeys($portuguese)->keys()->all());
     }
 }

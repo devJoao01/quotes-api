@@ -51,12 +51,12 @@ return static function (array $input): array {
     }
 
     return [
-        'records' => array_map(static fn (LogRecord $record): array => [
+        'records' => collect($handler->getRecords())->map(static fn (LogRecord $record): array => [
             'event' => $record->message,
             'level' => $record->level->getName(),
             'context' => $record->context,
             'timestamp' => $record->datetime->format(DATE_ATOM),
-        ], $handler->getRecords()),
+        ])->all(),
         'http_requests' => Http::recorded()->count(),
         'error_type' => $errorType,
     ];
