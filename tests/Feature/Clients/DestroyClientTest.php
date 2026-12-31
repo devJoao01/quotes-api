@@ -12,7 +12,6 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use LogicException;
-use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
@@ -277,7 +276,7 @@ class DestroyClientTest extends TestCase
         Sanctum::actingAs($user);
         $client = Client::factory()->for($user)->create()->refresh();
         $attributes = $client->getAttributes();
-        $repository = Mockery::mock(ClientRepositoryContract::class);
+        $repository = $this->mock(ClientRepositoryContract::class);
         $repository->shouldReceive('findByIdForUpdateOrFail')->once()->with($client->id)->andReturn($client);
         $repository->shouldReceive('hasQuotes')->once()->with($client)->andReturnFalse();
         $repository->shouldReceive('delete')->once()->with($client)->andReturnUsing(function (Client $client): void {
@@ -285,7 +284,6 @@ class DestroyClientTest extends TestCase
 
             throw new RuntimeException('Simulated deletion failure.');
         });
-        $this->instance(ClientRepositoryContract::class, $repository);
         $this->withoutExceptionHandling();
 
         try {

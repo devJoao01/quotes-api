@@ -17,7 +17,6 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use LogicException;
-use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
@@ -213,7 +212,7 @@ class UpdateQuoteTest extends TestCase
         $version = QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create()->refresh();
         $item = QuoteItem::factory()->for($version)->create();
         $attributes = $version->getAttributes();
-        $repository = Mockery::mock(QuoteRepository::class)->makePartial();
+        $repository = $this->partialMock(QuoteRepository::class);
         $repository->shouldReceive('updateDraft')->once()->andReturnUsing(
             function (Quote $quote, QuoteVersion $draft, array $data, ?array $items): never {
                 (new QuoteRepository)->updateDraft($quote, $draft, $data, $items);

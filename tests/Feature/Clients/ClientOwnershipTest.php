@@ -136,11 +136,11 @@ class ClientOwnershipTest extends TestCase
             }
             $first = $this->getJson('/api/v1/clients?'.http_build_query($query))->assertOk()
                 ->assertJsonCount(2, 'data')->assertJsonPath('meta.total', 3)->assertJsonPath('meta.last_page', 2);
-            $this->assertSame(array_slice($ids[$user->id], 0, 2), array_column($first->json('data'), 'id'));
+            $this->assertSame(array_slice($ids[$user->id], 0, 2), $first->collect('data')->pluck('id')->all());
             parse_str(parse_url($first->json('links.next'), PHP_URL_QUERY), $next);
             $second = $this->getJson('/api/v1/clients?'.http_build_query($next))->assertOk()
                 ->assertJsonCount(1, 'data')->assertJsonPath('meta.total', 3)->assertJsonPath('meta.current_page', 2);
-            $this->assertSame([$ids[$user->id][2]], array_column($second->json('data'), 'id'));
+            $this->assertSame([$ids[$user->id][2]], $second->collect('data')->pluck('id')->all());
             $this->getJson('/api/v1/clients?'.http_build_query(array_replace($query, ['page' => 3])))
                 ->assertOk()->assertJsonPath('data', [])->assertJsonPath('meta.total', 3);
         }

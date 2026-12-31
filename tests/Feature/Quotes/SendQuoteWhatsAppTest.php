@@ -166,7 +166,7 @@ class SendQuoteWhatsAppTest extends TestCase
         $this->enableSending();
         $job = new SendQuoteWhatsApp('5541999991234', 'Cliente', 'QUO-LEGACY', 'https://example.test/approval',
             now()->addHour()->toIso8601String(), 'orcamento_disponivel', 'pt_BR');
-        $sender = Mockery::mock(WhatsAppSenderContract::class);
+        $sender = $this->mock(WhatsAppSenderContract::class);
         $sender->shouldReceive('sendTemplate')->once()->with('5541999991234', 'orcamento_disponivel', 'pt_BR', [
             'Cliente', 'QUO-LEGACY', 'https://example.test/approval',
         ])->andReturn('legacy-message');
@@ -179,7 +179,7 @@ class SendQuoteWhatsAppTest extends TestCase
     {
         $version = $this->draft();
         $this->enableSending();
-        $repository = Mockery::mock(QuoteRepository::class)->makePartial();
+        $repository = $this->partialMock(QuoteRepository::class);
         $repository->shouldReceive('markAsSent')->once()->andThrow(new RuntimeException('Simulated marking failure'));
         $this->instance(QuoteRepositoryContract::class, $repository);
         $this->withoutExceptionHandling();
@@ -248,7 +248,7 @@ class SendQuoteWhatsAppTest extends TestCase
 
     public function test_expired_or_disabled_job_does_not_call_the_sender(): void
     {
-        $sender = Mockery::mock(WhatsAppSenderContract::class);
+        $sender = $this->mock(WhatsAppSenderContract::class);
         $sender->shouldNotReceive('sendTemplate');
         foreach ([false, true] as $enabled) {
             config(['quotes.whatsapp.enabled' => $enabled]);
@@ -266,7 +266,7 @@ class SendQuoteWhatsAppTest extends TestCase
     {
         Log::spy();
         $this->enableSending();
-        $sender = Mockery::mock(WhatsAppSenderContract::class);
+        $sender = $this->mock(WhatsAppSenderContract::class);
         $sender->shouldReceive('sendTemplate')->once()->andThrow(new WhatsAppSendException(429, 130429));
         try {
             $this->job()->handle($sender);

@@ -20,7 +20,6 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use LogicException;
-use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
@@ -147,7 +146,7 @@ class DeleteQuoteTest extends TestCase
         $version = QuoteVersion::factory()->for(Quote::factory()->for(Client::factory()->for($user)))->create();
         $item = QuoteItem::factory()->for($version)->create();
         $quote = $version->quote;
-        $repository = Mockery::mock(QuoteRepository::class)->makePartial();
+        $repository = $this->partialMock(QuoteRepository::class);
         $repository->shouldReceive('delete')->once()->andReturnUsing(function (Quote $quote): never {
             (new QuoteRepository)->delete($quote);
             throw new RuntimeException('Simulated deletion failure');

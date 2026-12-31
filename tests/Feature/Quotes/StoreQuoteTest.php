@@ -15,7 +15,6 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use LogicException;
-use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
@@ -218,13 +217,12 @@ class StoreQuoteTest extends TestCase
         $client = Client::factory()->for($user)->create();
         $counts = [Quote::query()->count(), QuoteVersion::query()->count(), QuoteItem::query()->count()];
         $transactionLevel = DB::transactionLevel();
-        $repository = Mockery::mock(QuoteRepositoryContract::class);
+        $repository = $this->mock(QuoteRepositoryContract::class);
         $repository->shouldReceive('create')->once()->andReturnUsing(function (array $data, array $versionData, array $items): never {
             (new QuoteRepository)->create($data, $versionData, $items);
 
             throw new RuntimeException('Simulated quote creation failure.');
         });
-        $this->instance(QuoteRepositoryContract::class, $repository);
         $this->withoutExceptionHandling();
 
         try {
