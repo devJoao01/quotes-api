@@ -65,6 +65,45 @@ class AsaasPaymentAdapter implements PaymentGatewayContract
         return $payment;
     }
 
+    public function findByReference(string $reference): ?array
+    {
+        if (Validator::make(['reference' => $reference], [
+            'reference' => ['required', 'string', 'uuid'],
+        ])->fails()) {
+            throw new InvalidArgumentException('Invalid payment reference for the payment gateway.');
+        }
+
+        $operation = 'find_payment_by_reference';
+        $response = $this->client->get('payments', $operation, query: [
+            'externalReference' => $reference,
+            'limit' => 2,
+        ]);
+        $data = $response->json();
+        $validator = Validator::make(['result' => $data], [
+            'result' => ['required', 'array'],
+            'result.object' => ['required', 'string', 'in:list'],
+            'result.data' => ['present', 'array', 'list', 'max:1'],
+            'result.data.*' => ['required', 'array'],
+            'result.hasMore' => ['required', 'boolean:strict'],
+            'result.totalCount' => ['required', 'integer:strict', 'between:0,1'],
+            'result.limit' => ['required', 'integer:strict', 'between:1,2'],
+            'result.offset' => ['required', 'integer:strict', 'in:0'],
+        ]);
+        if ($validator->fails() || $data['hasMore'] !== false || count($data['data']) !== $data['totalCount']) {
+            throw new AsaasRequestException($operation, 'invalid_response', $response->status());
+        }
+        if ($data['data'] === []) {
+            return null;
+        }
+
+        $payment = $this->formatPayment($response, $operation, false, $data['data'][0]);
+        if ($payment['external_reference'] !== $reference) {
+            throw new AsaasRequestException($operation, 'invalid_response', $response->status());
+        }
+
+        return $payment;
+    }
+
     public function pixQrCode(string $externalId): array
     {
         $this->validateId($externalId);
@@ -94,9 +133,9 @@ class AsaasPaymentAdapter implements PaymentGatewayContract
     }
 
     /** @return array{external_id: string, customer_external_id: string, external_reference: string|null, amount_cents: int, due_date: string, description: string|null, billing_type: string, payment_status: string, invoice_url: string|null, deleted: bool} */
-    private function formatPayment(Response $response, string $operation, bool $creating): array
+    private function formatPayment(Response $response, string $operation, bool $creating, mixed $paymentData = null): array
     {
-        $validator = Validator::make(['payment' => $response->json()], [
+        $validator = Validator::make(['payment' => $paymentData ?? $response->json()], [
             'payment' => ['required', 'array'],
             'payment.id' => ['required', 'string', 'regex:/^pay_[a-zA-Z0-9_]+$/D', 'max:255'],
             'payment.customer' => ['required', 'string', 'regex:/^cus_[a-zA-Z0-9]+$/D'],

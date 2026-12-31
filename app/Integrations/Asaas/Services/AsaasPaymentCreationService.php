@@ -67,18 +67,57 @@ class AsaasPaymentCreationService
     /** @param array{external_id: string, customer_external_id: string, external_reference: string|null, amount_cents: int, due_date: string, billing_type: string, payment_status: string, deleted: bool} $response */
     public function complete(AsaasPayment $payment, array $response): AsaasPayment
     {
+        return $this->persist($payment, $response, false);
+    }
+
+    public function prepareRecovery(AsaasPayment $payment): AsaasPayment
+    {
+        return DB::transaction(function () use ($payment): AsaasPayment {
+            [$account, $customer] = $this->lockedContext($payment->account, $payment->customer);
+            $current = $account->payments()->whereBelongsTo($customer, 'customer')
+                ->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
+            $current->setRelation('account', $account)->setRelation('customer', $customer);
+            if ($current->creation_status === 'created' && $current->external_id !== null) {
+                return $current;
+            }
+            $this->assertRecoverable($current);
+
+            return $current;
+        });
+    }
+
+    /** @param array<string, mixed> $response */
+    public function recover(AsaasPayment $payment, array $response): AsaasPayment
+    {
+        return $this->persist($payment, $response, true);
+    }
+
+    /** @param array<string, mixed> $response */
+    private function persist(AsaasPayment $payment, array $response, bool $recovering): AsaasPayment
+    {
         try {
-            return DB::transaction(function () use ($payment, $response): AsaasPayment {
+            return DB::transaction(function () use ($payment, $response, $recovering): AsaasPayment {
                 [$account, $customer] = $this->lockedContext($payment->account, $payment->customer);
                 $current = $account->payments()->whereBelongsTo($customer, 'customer')
                     ->whereKey($payment->getKey())->lockForUpdate()->firstOrFail();
-                if ($current->creation_status !== 'creating' || $current->external_id !== null
-                    || $this->intentData($current) !== $this->intentData($payment)
+                if ($this->intentData($current) !== $this->intentData($payment)
                     || $response['customer_external_id'] !== $customer->external_id
                     || $response['external_reference'] !== $current->external_reference
                     || $response['amount_cents'] !== $current->amount_cents
                     || $response['due_date'] !== $current->due_date->format('Y-m-d')
                     || $response['billing_type'] !== 'PIX' || $response['deleted']) {
+                    $this->conflict('payment_conflict');
+                }
+                if ($current->creation_status === 'created' && $current->external_id === $response['external_id']) {
+                    return $current;
+                }
+                if ($recovering) {
+                    $this->assertRecoverable($current);
+                    if ($current->getRawOriginal() !== $payment->getRawOriginal()) {
+                        $this->conflict('payment_conflict');
+                    }
+                }
+                if (! $recovering && ($current->creation_status !== 'creating' || $current->external_id !== null)) {
                     $this->conflict('payment_conflict');
                 }
                 $current->update([
@@ -91,6 +130,16 @@ class AsaasPaymentCreationService
             });
         } catch (UniqueConstraintViolationException) {
             $this->conflict('payment_conflict');
+        }
+    }
+
+    private function assertRecoverable(AsaasPayment $payment): void
+    {
+        $staleCreation = $payment->creation_status === 'creating'
+            && $payment->creation_started_at !== null
+            && $payment->creation_started_at->lte(now()->subMinutes(5));
+        if ($payment->external_id !== null || ($payment->creation_status !== 'uncertain' && ! $staleCreation)) {
+            $this->conflict('payment_uncertain');
         }
     }
 
@@ -121,6 +170,8 @@ class AsaasPaymentCreationService
             throw ValidationException::withMessages(['asaas_account' => __('asaas.connection_changed')]);
         }
         if ($currentCustomer->status !== 'linked' || $currentCustomer->document !== $client->document
+            || $currentCustomer->document !== $customer->document
+            || $currentCustomer->client_id !== $customer->client_id
             || $currentCustomer->external_id !== $customer->external_id
             || Validator::make(['id' => $currentCustomer->external_id], [
                 'id' => ['required', 'string', 'regex:/^cus_[a-zA-Z0-9]+$/D'],

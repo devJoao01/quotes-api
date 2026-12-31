@@ -19,6 +19,8 @@ Route::middleware('auth:sanctum')->prefix('integrations/asaas')->name('asaas.')-
         ->whereNumber(['asaasAccount', 'client'])->middleware('throttle:10,1')->name('payments.store');
     Route::get('accounts/{asaasAccount}/payments/{asaasPayment}', [AsaasPaymentController::class, 'show'])
         ->whereNumber(['asaasAccount', 'asaasPayment'])->middleware('throttle:30,1')->name('payments.show');
+    Route::post('accounts/{asaasAccount}/payments/{asaasPayment}/recover', [AsaasPaymentController::class, 'recover'])
+        ->whereNumber(['asaasAccount', 'asaasPayment'])->middleware('throttle:10,1')->name('payments.recover');
     Route::get('accounts/{asaasAccount}/payments/{asaasPayment}/pix-qr-code', [AsaasPaymentController::class, 'pixQrCode'])
         ->whereNumber(['asaasAccount', 'asaasPayment'])->middleware('throttle:30,1')->name('payments.pix-qr-code');
     Route::get('accounts', [AsaasAccountController::class, 'index'])->name('accounts.index');

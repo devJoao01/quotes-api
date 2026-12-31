@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'payment_recovered' => 'Cobrança existente no Asaas vinculada ao registro local com sucesso.',
+    'payment_recovery_missing' => 'Nenhuma cobrança foi encontrada com esta referência no Asaas. A tentativa permanece bloqueada para evitar duplicação.',
     'webhook_unauthorized' => 'Não foi possível autenticar este webhook.',
     'payment_created' => 'Cobrança Pix criada ou recuperada com sucesso.',
     'payment_consulted' => 'Registro local da cobrança consultado com sucesso.',

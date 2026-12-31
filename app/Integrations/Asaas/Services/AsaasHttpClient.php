@@ -14,9 +14,10 @@ class AsaasHttpClient
 {
     public function __construct(private readonly PendingRequest $client) {}
 
-    public function get(string $path, string $operation, bool $allowNotFound = false): Response
+    /** @param array<string, mixed> $query */
+    public function get(string $path, string $operation, bool $allowNotFound = false, array $query = []): Response
     {
-        return $this->request('GET', $path, $operation, allowNotFound: $allowNotFound);
+        return $this->request('GET', $path, $operation, $query, allowNotFound: $allowNotFound);
     }
 
     /** @param array<string, mixed> $data */
@@ -30,7 +31,7 @@ class AsaasHttpClient
     {
         $creating = $method === 'POST';
         try {
-            $response = $creating ? $this->client->post($path, $data) : $this->client->get($path);
+            $response = $creating ? $this->client->post($path, $data) : $this->client->get($path, $data);
         } catch (ConnectionException) {
             throw new AsaasRequestException($operation, 'connection', outcomeUnknown: $creating);
         }
