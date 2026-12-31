@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Integrations\Asaas\Services;
 
 use App\Integrations\Asaas\Adapters\AsaasCustomerAdapter;
+use App\Integrations\Asaas\Adapters\AsaasPaymentAdapter;
 use App\Integrations\Asaas\Contracts\CustomerGatewayContract;
+use App\Integrations\Asaas\Contracts\PaymentGatewayContract;
 use App\Integrations\Asaas\Exceptions\AsaasConnectionChangedException;
 use App\Integrations\Asaas\Models\AsaasAccount;
 use Illuminate\Http\Client\PendingRequest;
@@ -20,6 +22,16 @@ class AsaasClientFactory
     }
 
     public function customer(AsaasAccount $account): CustomerGatewayContract
+    {
+        return new AsaasCustomerAdapter($this->forAccount($account));
+    }
+
+    public function payment(AsaasAccount $account): PaymentGatewayContract
+    {
+        return new AsaasPaymentAdapter(new AsaasHttpClient($this->forAccount($account)));
+    }
+
+    private function forAccount(AsaasAccount $account): PendingRequest
     {
         if ($account->exists) {
             $account = $account->fresh();
@@ -45,6 +57,6 @@ class AsaasClientFactory
             });
         }
 
-        return new AsaasCustomerAdapter($client);
+        return $client;
     }
 }
