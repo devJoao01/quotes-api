@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Integrations\Asaas\Services;
 
-use App\Integrations\Asaas\Adapters\AsaasCustomerAdapter;
-use App\Integrations\Asaas\Contracts\CustomerGatewayContract;
+use App\Integrations\Asaas\Account\Models\AsaasAccount;
+use App\Integrations\Asaas\Customer\Adapters\AsaasCustomerAdapter;
+use App\Integrations\Asaas\Customer\Contracts\CustomerGatewayContract;
 use App\Integrations\Asaas\Exceptions\AsaasConnectionChangedException;
-use App\Integrations\Asaas\Models\AsaasAccount;
+use App\Integrations\Asaas\Payment\Adapters\AsaasPaymentAdapter;
+use App\Integrations\Asaas\Payment\Contracts\PaymentGatewayContract;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use LogicException;
@@ -21,11 +23,25 @@ class AsaasClientFactory
 
     public function customer(AsaasAccount $account): CustomerGatewayContract
     {
+        return new AsaasCustomerAdapter($this->forAccount($account));
+    }
+
+    public function payment(AsaasAccount $account): PaymentGatewayContract
+    {
+        return new AsaasPaymentAdapter(new AsaasHttpClient($this->forAccount($account, $account->connection_version)));
+    }
+
+    private function forAccount(AsaasAccount $account, ?string $expectedVersion = null): PendingRequest
+    {
         if ($account->exists) {
             $account = $account->fresh();
             if ($account === null) {
                 throw new LogicException('A connected Asaas account is required.');
             }
+        }
+
+        if ($expectedVersion !== null && $account->connection_version !== $expectedVersion) {
+            throw new AsaasConnectionChangedException('The Asaas connection has changed. Resolve a fresh account gateway.');
         }
 
         $apiKey = $account->api_key;
@@ -45,6 +61,6 @@ class AsaasClientFactory
             });
         }
 
-        return new AsaasCustomerAdapter($client);
+        return $client;
     }
 }

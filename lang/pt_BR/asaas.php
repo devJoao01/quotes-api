@@ -1,6 +1,16 @@
 <?php
 
 return [
+    'payment_recovered' => 'Cobrança existente no Asaas vinculada ao registro local com sucesso.',
+    'payment_recovery_missing' => 'Nenhuma cobrança foi encontrada com esta referência no Asaas. A tentativa permanece bloqueada para evitar duplicação.',
+    'webhook_unauthorized' => 'Não foi possível autenticar este webhook.',
+    'payment_created' => 'Cobrança Pix criada ou recuperada com sucesso.',
+    'payment_consulted' => 'Registro local da cobrança consultado com sucesso.',
+    'payment_qr_consulted' => 'QR Code Pix consultado com sucesso.',
+    'payment_qr_unavailable' => 'O QR Code não está disponível para esta cobrança. Confira o estado da cobrança antes de continuar.',
+    'payment_conflict' => 'A referência desta cobrança já está em uso com dados diferentes ou não pôde ser vinculada com segurança.',
+    'payment_uncertain' => 'Há uma tentativa de cobrança em andamento ou sem confirmação. Não será criada outra cobrança automaticamente.',
+    'payment_customer_unavailable' => 'O cliente precisa ter um vínculo válido e atualizado com esta conta Asaas antes da cobrança.',
     'customer_connected' => 'Cliente vinculado à conta Asaas com sucesso.',
     'customer_missing' => 'O cadastro vinculado não está mais disponível no Asaas. Confira antes de criar outro cadastro.',
     'customer_ambiguous' => 'Há mais de um cadastro para este documento no Asaas. Resolva a duplicidade antes de vincular.',

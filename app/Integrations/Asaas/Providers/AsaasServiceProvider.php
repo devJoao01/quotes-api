@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Integrations\Asaas\Providers;
 
-use App\Integrations\Asaas\Contracts\CustomerGatewayContract;
-use App\Integrations\Asaas\Models\AsaasAccount;
+use App\Integrations\Asaas\Account\Models\AsaasAccount;
+use App\Integrations\Asaas\Customer\Contracts\CustomerGatewayContract;
+use App\Integrations\Asaas\Payment\Contracts\PaymentGatewayContract;
 use App\Integrations\Asaas\Services\AsaasClientFactory;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Client\PendingRequest;
@@ -26,6 +27,15 @@ class AsaasServiceProvider extends ServiceProvider
             }
 
             return $app->make(AsaasClientFactory::class)->customer($account);
+        });
+
+        $this->app->bind(PaymentGatewayContract::class, function (Application $app, array $parameters): PaymentGatewayContract {
+            $account = $parameters['account'] ?? null;
+            if (! $account instanceof AsaasAccount) {
+                throw new LogicException('An explicit Asaas account is required for payment operations.');
+            }
+
+            return $app->make(AsaasClientFactory::class)->payment($account);
         });
     }
 
